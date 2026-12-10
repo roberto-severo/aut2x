@@ -11,7 +11,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 
 ## Onde cada parte roda
 
-- **Hostinger (hospedagem compartilhada):** a aplicação Aut2x, em PHP puro com MySQL/MariaDB. Sem WordPress e sem frameworks. Normalmente num subdomínio, como `auth.seudominio.com.br`.
+- **Hostinger (hospedagem compartilhada):** a aplicação Aut2x, em PHP puro com MySQL/MariaDB. Sem WordPress e sem frameworks. Fica numa pasta do site (ex.: `seudominio.com.br/aut2x`) ou num subdomínio.
 - **GitHub Pages:** apenas a vitrine ([`index.html`](index.html)) e a demonstração ([`prototype/`](prototype/)), arquivos estáticos com dados fictícios.
 - **Administração remota:** a API de administração, protegida por chave de admin, para criar, alterar e desativar usuários sem abrir o painel (inclusive pedindo ao Claude pelo chat).
 
@@ -51,39 +51,78 @@ O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria cinco tabe
 
 Não é preciso importar nada: com o banco vazio, o Aut2x cria as tabelas sozinho no primeiro acesso (a `/v1/status` ou ao painel). Se preferir, importe o `schema.sql` pelo phpMyAdmin; ele pode ser importado mais de uma vez sem apagar dados (`CREATE TABLE IF NOT EXISTS`).
 
-## Instalação no Hostinger
+## Instalação no Hostinger (do zero)
 
-Os nomes abaixo usam `seudominio.com.br` e o subdomínio `auth`. Troque pelos seus.
+Os exemplos usam `seudominio.com.br`, a conta `u123456789` e a pasta pública `aut2x` (o Aut2x fica em `https://seudominio.com.br/aut2x`). Troque pelos seus. Se preferir um subdomínio (ex.: `auth.seudominio.com.br`), crie-o em **Domínios › Subdomínios** e use a pasta dele no lugar de `public_html/aut2x`.
 
-1. **Subdomínio.** No hPanel, abra **Domínios › Subdomínios** e crie `auth`. O Hostinger cria a pasta `public_html/auth`.
-2. **SSL.** Em **Segurança › SSL**, instale o certificado para `auth.seudominio.com.br`.
-3. **Versão do PHP.** Em **Avançado › Configuração do PHP**, confira que a versão é 7.4 ou mais nova (8.2 recomendada).
-4. **Banco de dados.** Em **Bancos de dados › Gerenciamento**, crie um banco (ex.: `u123456789_aut2x`) com usuário e senha próprios. Anote os três.
-5. **Tabelas.** Não precisa fazer nada: o Aut2x cria as tabelas no primeiro acesso. (Opcional: importar `aut2x-privado/schema.sql` pela aba **Importar** do phpMyAdmin.)
-6. **Baixar o pacote.** Na página de [Releases](../../releases), baixe o `aut2x.zip` da versão mais recente. Ele traz `aut2x-privado/` e `public/`.
-7. **Subir os arquivos.** No **Gerenciador de arquivos**, vá até a pasta do domínio (`domains/seudominio.com.br/`, onde fica a `public_html`), envie o `aut2x.zip` e extraia. Então:
-   - deixe a pasta **`aut2x-privado`** em `domains/seudominio.com.br/aut2x-privado`, **ao lado** da `public_html`, nunca dentro dela;
-   - mova **todo o conteúdo** de `public/` (inclusive o arquivo oculto `.htaccess`) para `public_html/auth/`;
-   - apague o `aut2x.zip` e a pasta `public/` vazia.
+O Aut2x tem duas partes, que ficam em lugares diferentes:
 
-   O `index.php` procura a `aut2x-privado` subindo até cinco pastas a partir da pasta pública e também na pasta pessoal da conta (`/home/u123456789/aut2x-privado`), então os dois lugares funcionam sem ajustes.
-8. **Configuração.** Dentro de `aut2x-privado`, copie `config.example.php` para `config.php` e edite: dados do banco (o host é `localhost`) e um `codigo_instalacao` longo e aleatório. Esse arquivo nunca vai para o GitHub.
-9. **Conferir.** Abra `https://auth.seudominio.com.br/v1/status`. A resposta deve ser `{"ok":true,"servico":"Aut2x","versao":"...","banco":"ok","schema":"1"}`. Isso confirma a conexão com o banco e cria as tabelas, se ainda não existirem.
-10. **Primeiro administrador.** Abra `https://auth.seudominio.com.br/painel/`. Na primeira vez aparece **Criar o administrador**: informe o código de instalação do `config.php`, o usuário e uma senha de pelo menos 10 caracteres. Depois disso, essa tela some e o painel pede login.
-11. **Cadastrar.** No painel, crie as aplicações (a chave aparece uma vez: guarde na configuração do servidor de cada aplicação), crie os usuários e confira em **Testar API**.
+| Parte | Onde fica no servidor | Como chega lá |
+|---|---|---|
+| **Privada:** código da API, `schema.sql` e `config.php` (senha do banco) | `/home/u123456789/aut2x-privado`, **fora** da `public_html` | Enviada à mão, uma vez, pelo Gerenciador de arquivos |
+| **Pública:** `index.php`, `.htaccess` e o painel | `public_html/aut2x` | Deploy via Git do branch `deploy`, ou pelo zip |
 
-Opcional: depois de confirmar que o HTTPS funciona, descomente as duas linhas de "Força HTTPS" no `public_html/auth/.htaccess`.
+### 1. Preparar a hospedagem
 
-### Deploy pelo GitHub (alternativa ao zip para a parte pública)
+1. **PHP.** Em **Avançado › Configuração do PHP**, confira que a versão é 7.4 ou mais nova (8.2 recomendada).
+2. **SSL.** Em **Segurança › SSL**, confira que o domínio tem certificado ativo.
+3. **Banco de dados.** Em **Bancos de dados › Gerenciamento**, crie um banco com usuário e senha próprios (ex.: banco e usuário `u123456789_aut2x`). Anote o nome do banco, o usuário e a senha. Não precisa criar tabelas: o Aut2x cria sozinho no primeiro acesso.
 
-O branch `deploy` do repositório tem só o conteúdo de `public/`, atualizado automaticamente a cada mudança na `main`. No hPanel, em **Avançado › Git** (ou pela integração com o GitHub), aponte o repositório `roberto-severo/aut2x`, branch `deploy`, para a pasta pública (ex.: `public_html/aut2x`). A parte privada (`aut2x-privado`) continua sendo enviada à mão, uma vez, pelo Gerenciador de arquivos, porque ela fica fora da `public_html`.
+### 2. Parte privada (`aut2x-privado`)
 
-Para **atualizar** para uma versão nova, envie os arquivos novos por cima, sem apagar o `config.php`. Se a versão trouxer mudanças no banco, as notas da release dizem o que importar.
+1. Baixe o `aut2x.zip` da versão mais recente na página de [Releases](../../releases).
+2. No **Gerenciador de arquivos**, vá até a pasta pessoal da conta (`/home/u123456789/`, a raiz que mostra `domains/` e `public_html`) e crie a pasta **`aut2x-privado`**. Ela não pode ficar dentro da `public_html`.
+3. Envie para ela **todo o conteúdo** da pasta `aut2x-privado/` do zip: `bootstrap.php`, a pasta `src/`, `schema.sql`, `config.example.php` e o arquivo oculto `.htaccess`. (Dá para enviar o zip, extrair e mover os arquivos.)
+4. Dentro de `aut2x-privado`, copie `config.example.php` para **`config.php`** e preencha:
+   - `db`: host `localhost`, porta `3306`, nome do banco, usuário e senha anotados no passo 1;
+   - `codigo_instalacao`: um texto longo e aleatório, usado uma única vez para criar o primeiro administrador;
+   - `fuso`: deixe `America/Sao_Paulo`, se for o caso.
+5. **Permissões:** pasta `aut2x-privado` com **750** e `config.php` com **600** (clique com o botão direito › Permissões). Se o site der erro 500 com essas permissões, use 755 e 644, que também são seguras aqui porque a pasta está fora da `public_html`.
+
+O `index.php` público encontra a `aut2x-privado` sozinho: procura até cinco pastas acima dele e na pasta pessoal da conta.
+
+### 3. Parte pública
+
+**Opção A, deploy via Git (recomendada).** O GitHub Action [`deploy.yml`](.github/workflows/deploy.yml) mantém o branch **`deploy`** com apenas o conteúdo de `public/`, atualizado a cada mudança na `main`. O código privado nunca entra nesse branch.
+
+1. No hPanel, abra **Avançado › Git**.
+2. Em **Criar um novo repositório**, informe:
+   - Repositório: `https://github.com/roberto-severo/aut2x.git`
+   - Branch: `deploy`
+   - Diretório: `aut2x` (a pasta precisa estar vazia ou não existir)
+3. Clique em **Criar** e depois em **Implantar** (Deploy). Os arquivos aparecem em `public_html/aut2x`.
+4. Para atualizar depois de uma mudança no repositório, clique em **Implantar** de novo (ou ative a implantação automática com o webhook que o hPanel mostra).
+
+O `.htaccess` já bloqueia o acesso à pasta `.git` que o deploy cria.
+
+**Opção B, pelo zip.** Envie o conteúdo da pasta `public/` do zip (inclusive o arquivo oculto `.htaccess`) para `public_html/aut2x`.
+
+### 4. Primeiro acesso
+
+1. Abra `https://seudominio.com.br/aut2x/v1/status`. A resposta deve ser `{"ok":true,"servico":"Aut2x","versao":"...","banco":"ok","schema":"1"}`. Essa chamada confirma a conexão com o banco e **cria as tabelas** (se preferir, dá para importar `schema.sql` pela aba **Importar** do phpMyAdmin antes; ele pode ser importado mais de uma vez sem apagar dados).
+2. Abra `https://seudominio.com.br/aut2x/`. Na primeira vez aparece **Criar o administrador**: informe o código de instalação do `config.php`, o usuário e uma senha de pelo menos 10 caracteres. Depois disso essa tela some e o painel pede login.
+3. No painel, cadastre as aplicações (a chave aparece uma vez: guarde na configuração do servidor de cada aplicação), crie os usuários e confira em **Testar API**.
+4. Opcional: em **Configurações**, gere a chave de admin para usar a API de administração (ou para gerir usuários pelo chat com o Claude).
+
+### Se algo der errado
+
+| Sintoma | Causa provável |
+|---|---|
+| `{"erro":"nao_instalado"}` | A pasta `aut2x-privado` não foi encontrada ou está sem o `bootstrap.php`. |
+| `{"erro":"nao_configurado"}` | Falta o `config.php` dentro de `aut2x-privado`. |
+| `{"erro":"erro_interno"}` em `/v1/status` | Dados do banco errados no `config.php`. Para ver o detalhe, ponha `'depurar' => true` no `config.php`, teste e volte para `false`. |
+| 404 em `/aut2x/v1/status` | O `.htaccess` não foi enviado (arquivo oculto) para `public_html/aut2x`. |
+| Erro 500 genérico do servidor | Permissões restritivas demais: use 755 na pasta e 644 no `config.php`. |
+
+### Atualizar
+
+- **Parte pública:** clique em **Implantar** no hPanel (opção A) ou envie de novo a pasta `public/` do zip (opção B).
+- **Parte privada:** envie os arquivos novos de `aut2x-privado/` do zip por cima, **sem apagar o `config.php`**. Se a versão mudar o banco, as notas da release dizem o que fazer.
 
 ## API de login (usada pelas aplicações)
 
 ```
-POST https://auth.seudominio.com.br/v1/login
+POST https://seudominio.com.br/aut2x/v1/login
 X-Aut2x-Key: <chave da aplicação>
 Content-Type: application/json
 
@@ -105,7 +144,7 @@ Exemplo em PHP (a tela **Testar API** do painel mostra também JavaScript, Pytho
 
 ```php
 // config.php fora da pasta pública: define('AUT2X_KEY', 'a2x_...');
-$ch = curl_init('https://auth.seudominio.com.br/v1/login');
+$ch = curl_init('https://seudominio.com.br/aut2x/v1/login');
 curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
@@ -125,7 +164,7 @@ A chave da aplicação deve ficar **no servidor** (arquivo de configuração for
 
 Serve para gerir aplicações e usuários sem abrir o painel, inclusive pedindo ao Claude pelo chat. Fica desligada até você gerar a chave em **Configurações › Gerar chave de admin** no painel. A chave (`a2xadm_` + 40 hexadecimais) aparece uma vez; o servidor guarda só o hash. Quem tem essa chave controla todos os usuários: trate-a como uma senha.
 
-Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://auth.seudominio.com.br/v1/admin`. Onde se pede `{app}`, use o identificador (`interpres`) ou o id numérico. Para alterar, aceita `PATCH`, `PUT` ou `POST`.
+Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://seudominio.com.br/aut2x/v1/admin`. Onde se pede `{app}`, use o identificador (`interpres`) ou o id numérico. Para alterar, aceita `PATCH`, `PUT` ou `POST`.
 
 | Método e caminho | O que faz | Corpo / parâmetros |
 |---|---|---|
@@ -148,7 +187,7 @@ Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://auth.se
 Exemplos:
 
 ```sh
-A=https://auth.seudominio.com.br/v1/admin
+A=https://seudominio.com.br/aut2x/v1/admin
 K="X-Aut2x-Admin-Key: $AUT2X_ADMIN_KEY"
 
 # criar usuário
@@ -169,7 +208,7 @@ A gestão da própria chave de admin e das configurações (`/v1/admin/chave-adm
 ### Gerir usuários pelo chat com o Claude
 
 1. Gere a chave de admin no painel.
-2. Guarde-a como segredo no ambiente do Claude Code (variável `AUT2X_ADMIN_KEY`), junto com o endereço (`AUT2X_URL`, ex.: `https://auth.seudominio.com.br`). Nunca cole a chave em arquivos do repositório, que é público.
+2. Guarde-a como segredo no ambiente do Claude Code (variável `AUT2X_ADMIN_KEY`), junto com o endereço (`AUT2X_URL`, ex.: `https://seudominio.com.br/aut2x`). Nunca cole a chave em arquivos do repositório, que é público.
 3. Peça pelo chat, por exemplo: "crie o usuário joao.lima no Interpres" ou "desative a maria.souza no AssessPro". O Claude usa a API acima.
 
 Se a chave vazar, gere uma nova em **Configurações**: a anterior para de funcionar na hora.
