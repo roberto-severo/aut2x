@@ -17,7 +17,10 @@ DirectoryIndex index.php index.html
   Header always set X-Frame-Options "DENY"
 </IfModule>
 
-# Nunca servir arquivos ocultos (.env, .git...)
+# Nunca servir a pasta .git (criada pelo deploy via Git) nem arquivos ocultos
+<IfModule mod_alias.c>
+  RedirectMatch 404 /\.git
+</IfModule>
 <FilesMatch "^\.">
   <IfModule mod_authz_core.c>
     Require all denied
