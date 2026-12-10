@@ -59,6 +59,18 @@ class Aut2x_Db {
 		return self::q( 'UPDATE ' . $tabela . ' SET ' . implode( ', ', $sets ) . ' WHERE id = ?', $params )->rowCount();
 	}
 
+	/** Cria as tabelas a partir do schema.sql (usado quando o banco ainda está vazio). */
+	public static function instalar_schema() {
+		$sql = (string) file_get_contents( AUT2X_PRIVADO . '/schema.sql' );
+		$sql = preg_replace( '/^\s*--.*$/m', '', $sql );
+		foreach ( preg_split( '/;\s*$/m', $sql ) as $cmd ) {
+			if ( '' !== trim( $cmd ) ) {
+				self::pdo()->exec( $cmd );
+			}
+		}
+		self::$opcoes = null;
+	}
+
 	/* opções (tabela a2x_opcoes) */
 
 	private static $opcoes;

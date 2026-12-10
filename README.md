@@ -19,11 +19,11 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 
 | Pasta | O que é |
 |---|---|
-| [`aut2x-privado/`](aut2x-privado/) | Código da API e configuração. Fica **fora** da pasta pública do site. |
+| [`aut2x-privado/`](aut2x-privado/) | Código da API, modelo do banco (`schema.sql`) e configuração. Fica **fora** da pasta pública do site. |
 | [`public/`](public/) | O que fica na pasta pública: `index.php` (entrada da API), `.htaccess` e o painel (`painel/`, HTML + JS). |
-| [`db/schema.sql`](db/schema.sql) | Modelo do banco, para importar no phpMyAdmin. |
 | [`scripts/empacotar.sh`](scripts/empacotar.sh) | Gera `dist/aut2x.zip` com tudo o que vai para o Hostinger. |
 | [`.github/workflows/pacote.yml`](.github/workflows/pacote.yml) | A cada mudança na `main`, publica o `aut2x.zip` na página de [Releases](../../releases). |
+| [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) | A cada mudança em `public/` na `main`, atualiza o branch `deploy`, que contém **só** a parte pública, para o Hostinger puxar. |
 | [`index.html`](index.html), [`prototype/`](prototype/) | Vitrine e prévia navegável (GitHub Pages). |
 
 ## Requisitos da v1
@@ -39,7 +39,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 
 ## Modelo do banco
 
-O arquivo [`db/schema.sql`](db/schema.sql) cria cinco tabelas (todas com prefixo `a2x_`, datas em UTC):
+O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria cinco tabelas (todas com prefixo `a2x_`, datas em UTC):
 
 | Tabela | Conteúdo |
 |---|---|
@@ -49,7 +49,7 @@ O arquivo [`db/schema.sql`](db/schema.sql) cria cinco tabelas (todas com prefixo
 | `a2x_admins` | Administradores do painel. |
 | `a2x_opcoes` | Configurações (limite de tentativas, retenção de logs, hash da chave de admin). |
 
-O arquivo pode ser importado mais de uma vez sem apagar dados (`CREATE TABLE IF NOT EXISTS`).
+Não é preciso importar nada: com o banco vazio, o Aut2x cria as tabelas sozinho no primeiro acesso (a `/v1/status` ou ao painel). Se preferir, importe o `schema.sql` pelo phpMyAdmin; ele pode ser importado mais de uma vez sem apagar dados (`CREATE TABLE IF NOT EXISTS`).
 
 ## Instalação no Hostinger
 
@@ -59,20 +59,24 @@ Os nomes abaixo usam `seudominio.com.br` e o subdomínio `auth`. Troque pelos se
 2. **SSL.** Em **Segurança › SSL**, instale o certificado para `auth.seudominio.com.br`.
 3. **Versão do PHP.** Em **Avançado › Configuração do PHP**, confira que a versão é 7.4 ou mais nova (8.2 recomendada).
 4. **Banco de dados.** Em **Bancos de dados › Gerenciamento**, crie um banco (ex.: `u123456789_aut2x`) com usuário e senha próprios. Anote os três.
-5. **Importar o modelo.** Clique em **Entrar no phpMyAdmin** ao lado do banco criado, abra a aba **Importar**, escolha o `schema.sql` e clique em **Importar**. Devem aparecer as cinco tabelas `a2x_...`.
-6. **Baixar o pacote.** Na página de [Releases](../../releases), baixe o `aut2x.zip` da versão mais recente. Ele traz `aut2x-privado/`, `public/` e `schema.sql`.
+5. **Tabelas.** Não precisa fazer nada: o Aut2x cria as tabelas no primeiro acesso. (Opcional: importar `aut2x-privado/schema.sql` pela aba **Importar** do phpMyAdmin.)
+6. **Baixar o pacote.** Na página de [Releases](../../releases), baixe o `aut2x.zip` da versão mais recente. Ele traz `aut2x-privado/` e `public/`.
 7. **Subir os arquivos.** No **Gerenciador de arquivos**, vá até a pasta do domínio (`domains/seudominio.com.br/`, onde fica a `public_html`), envie o `aut2x.zip` e extraia. Então:
    - deixe a pasta **`aut2x-privado`** em `domains/seudominio.com.br/aut2x-privado`, **ao lado** da `public_html`, nunca dentro dela;
    - mova **todo o conteúdo** de `public/` (inclusive o arquivo oculto `.htaccess`) para `public_html/auth/`;
-   - apague o `aut2x.zip`, a pasta `public/` vazia e o `schema.sql`.
+   - apague o `aut2x.zip` e a pasta `public/` vazia.
 
-   O `index.php` procura a `aut2x-privado` subindo até três pastas a partir da pasta pública, então o layout acima funciona sem ajustes.
+   O `index.php` procura a `aut2x-privado` subindo até cinco pastas a partir da pasta pública e também na pasta pessoal da conta (`/home/u123456789/aut2x-privado`), então os dois lugares funcionam sem ajustes.
 8. **Configuração.** Dentro de `aut2x-privado`, copie `config.example.php` para `config.php` e edite: dados do banco (o host é `localhost`) e um `codigo_instalacao` longo e aleatório. Esse arquivo nunca vai para o GitHub.
-9. **Conferir.** Abra `https://auth.seudominio.com.br/v1/status`. A resposta deve ser `{"ok":true,"servico":"Aut2x","versao":"..."}`.
+9. **Conferir.** Abra `https://auth.seudominio.com.br/v1/status`. A resposta deve ser `{"ok":true,"servico":"Aut2x","versao":"...","banco":"ok","schema":"1"}`. Isso confirma a conexão com o banco e cria as tabelas, se ainda não existirem.
 10. **Primeiro administrador.** Abra `https://auth.seudominio.com.br/painel/`. Na primeira vez aparece **Criar o administrador**: informe o código de instalação do `config.php`, o usuário e uma senha de pelo menos 10 caracteres. Depois disso, essa tela some e o painel pede login.
 11. **Cadastrar.** No painel, crie as aplicações (a chave aparece uma vez: guarde na configuração do servidor de cada aplicação), crie os usuários e confira em **Testar API**.
 
 Opcional: depois de confirmar que o HTTPS funciona, descomente as duas linhas de "Força HTTPS" no `public_html/auth/.htaccess`.
+
+### Deploy pelo GitHub (alternativa ao zip para a parte pública)
+
+O branch `deploy` do repositório tem só o conteúdo de `public/`, atualizado automaticamente a cada mudança na `main`. No hPanel, em **Avançado › Git** (ou pela integração com o GitHub), aponte o repositório `roberto-severo/aut2x`, branch `deploy`, para a pasta pública (ex.: `public_html/aut2x`). A parte privada (`aut2x-privado`) continua sendo enviada à mão, uma vez, pelo Gerenciador de arquivos, porque ela fica fora da `public_html`.
 
 Para **atualizar** para uma versão nova, envie os arquivos novos por cima, sem apagar o `config.php`. Se a versão trouxer mudanças no banco, as notas da release dizem o que importar.
 
@@ -193,7 +197,6 @@ Com Docker, simulando o layout do Hostinger:
 docker network create a2x
 docker run -d --name a2xdb --network a2x -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=aut2x \
   -e MARIADB_USER=aut2x -e MARIADB_PASSWORD=aut2x mariadb:11
-docker exec -i a2xdb mariadb -uaut2x -paut2x aut2x < db/schema.sql
 
 cp aut2x-privado/config.example.php aut2x-privado/config.php   # use host "a2xdb", usuário e senha "aut2x"
 docker run -d --name a2xphp --network a2x -p 8080:80 -v "$PWD:/srv/aut2x" php:8.2-apache sh -c \

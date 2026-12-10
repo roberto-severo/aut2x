@@ -3,17 +3,20 @@
  * Aut2x · ponto de entrada público.
  *
  * Procura a pasta privada "aut2x-privado" (código e config.php) fora da pasta pública.
+ * Procura em até 5 pastas acima desta e na pasta pessoal da conta (ex.: /home/u123/aut2x-privado).
  * Se ela estiver em outro lugar, defina AUT2X_DIR no servidor ou ajuste a lista abaixo.
  */
 
-$candidatos = array_filter(
-	array(
-		getenv( 'AUT2X_DIR' ) ?: null,
-		dirname( __DIR__ ) . '/aut2x-privado',
-		dirname( __DIR__, 2 ) . '/aut2x-privado',
-		dirname( __DIR__, 3 ) . '/aut2x-privado',
-	)
-);
+$candidatos = array();
+if ( getenv( 'AUT2X_DIR' ) ) {
+	$candidatos[] = getenv( 'AUT2X_DIR' );
+}
+for ( $nivel = 1; $nivel <= 5; $nivel++ ) {
+	$candidatos[] = dirname( __DIR__, $nivel ) . '/aut2x-privado';
+}
+if ( getenv( 'HOME' ) ) {
+	$candidatos[] = rtrim( getenv( 'HOME' ), '/' ) . '/aut2x-privado';
+}
 $privado = null;
 foreach ( $candidatos as $c ) {
 	if ( is_file( $c . '/bootstrap.php' ) ) {
