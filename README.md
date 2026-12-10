@@ -4,11 +4,20 @@ Serviço de autenticação próprio, hospedado em WordPress, para as aplicaçõe
 
 As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Python etc.), chamam uma API REST e recebem a resposta "ok" ou "não ok".
 
+**Vitrine e documentação da API:** https://roberto-severo.github.io/aut2x/
+**Demonstração do painel (dados fictícios):** https://roberto-severo.github.io/aut2x/prototype/
+
 ## Situação atual
 
-O projeto está na fase de protótipo. A pasta [`prototype/`](prototype/) contém a prévia navegável do painel administrativo, em um único arquivo HTML sem dependências de servidor. Basta abrir `prototype/index.html` no navegador. Os dados são fictícios e ficam só na memória da página.
+O projeto está na fase de protótipo. A página inicial ([`index.html`](index.html)) é a vitrine publicada no GitHub Pages, com a documentação da API. A pasta [`prototype/`](prototype/) contém a prévia navegável do painel administrativo, em um único arquivo HTML sem dependências de servidor. Basta abrir `prototype/index.html` no navegador. Os dados são fictícios e ficam só na memória da página.
 
 Telas da prévia: login do administrador, Painel, Aplicações, Usuários, Logs (geral e por aplicação) e Testar API.
+
+## Onde cada parte roda
+
+- **GitHub Pages:** apenas a vitrine e a demonstração, arquivos estáticos com dados fictícios. O Pages não executa PHP nem banco de dados.
+- **Hostinger:** o plugin WordPress com a API, os usuários e os logs.
+- **Administração remota:** uma API de administração protegida por chave de admin, para criar, alterar e desativar usuários sem abrir o painel.
 
 ## Requisitos da v1
 
