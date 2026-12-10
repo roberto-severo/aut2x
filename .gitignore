@@ -1,0 +1,33 @@
+# Segredos e configurações locais (nunca versionar)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+config.local.php
+secrets/
+
+# WordPress (o repositório guarda só o plugin)
+wp-config.php
+wp-content/uploads/
+wp-content/upgrade/
+wp-content/cache/
+wp-content/backup*/
+*.sql
+*.sql.gz
+*.log
+debug.log
+
+# Dependências e builds
+/vendor/
+node_modules/
+dist/
+build/
+*.zip
+
+# Editores e sistema
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
