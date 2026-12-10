@@ -51,73 +51,190 @@ O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria cinco tabe
 
 Não é preciso importar nada: com o banco vazio, o Aut2x cria as tabelas sozinho no primeiro acesso (a `/v1/status` ou ao painel). Se preferir, importe o `schema.sql` pelo phpMyAdmin; ele pode ser importado mais de uma vez sem apagar dados (`CREATE TABLE IF NOT EXISTS`).
 
-## Instalação no Hostinger (do zero)
+## Instalação no Hostinger, passo a passo
 
-Os exemplos usam `seudominio.com.br`, a conta `u123456789` e a pasta pública `aut2x` (o Aut2x fica em `https://seudominio.com.br/aut2x`). Troque pelos seus. Se preferir um subdomínio (ex.: `auth.seudominio.com.br`), crie-o em **Domínios › Subdomínios** e use a pasta dele no lugar de `public_html/aut2x`.
+Este guia parte do zero e não exige conhecimento técnico. Siga na ordem. Leva uns 20 minutos.
 
-O Aut2x tem duas partes, que ficam em lugares diferentes:
+**Nos exemplos:**
+- o domínio é `seudominio.com.br`;
+- o usuário da conta Hostinger é `u123456789` (o seu aparece no hPanel e no topo do Gerenciador de arquivos);
+- o Aut2x vai ficar em `https://seudominio.com.br/aut2x`.
 
-| Parte | Onde fica no servidor | Como chega lá |
-|---|---|---|
-| **Privada:** código da API, `schema.sql` e `config.php` (senha do banco) | `/home/u123456789/aut2x-privado`, **fora** da `public_html` | Enviada à mão, uma vez, pelo Gerenciador de arquivos |
-| **Pública:** `index.php`, `.htaccess` e o painel | `public_html/aut2x` | Deploy via Git do branch `deploy`, ou pelo zip |
+Troque esses valores pelos seus. Se preferir um subdomínio (ex.: `auth.seudominio.com.br`), crie-o em **Domínios › Subdomínios** e use a pasta dele no lugar de `public_html/aut2x`.
 
-### 1. Preparar a hospedagem
+### Como o Aut2x fica organizado
 
-1. **PHP.** Em **Avançado › Configuração do PHP**, confira que a versão é 7.4 ou mais nova (8.2 recomendada).
-2. **SSL.** Em **Segurança › SSL**, confira que o domínio tem certificado ativo.
-3. **Banco de dados.** Em **Bancos de dados › Gerenciamento**, crie um banco com usuário e senha próprios (ex.: banco e usuário `u123456789_aut2x`). Anote o nome do banco, o usuário e a senha. Não precisa criar tabelas: o Aut2x cria sozinho no primeiro acesso.
+O Aut2x tem duas partes, guardadas em lugares diferentes do servidor:
 
-### 2. Parte privada (`aut2x-privado`)
+- **Parte privada (`aut2x-privado`):** o código da API e o arquivo `config.php`, que tem a senha do banco. Fica **fora** da `public_html`, num lugar que ninguém consegue abrir pela internet.
+- **Parte pública (`public_html/aut2x`):** só a "porta de entrada" (`index.php`, `.htaccess`) e as telas do painel. É o que o navegador acessa.
 
-1. Baixe o `aut2x.zip` da versão mais recente na página de [Releases](../../releases).
-2. No **Gerenciador de arquivos**, vá até a pasta pessoal da conta (`/home/u123456789/`, a raiz que mostra `domains/` e `public_html`) e crie a pasta **`aut2x-privado`**. Ela não pode ficar dentro da `public_html`.
-3. Envie para ela **todo o conteúdo** da pasta `aut2x-privado/` do zip: `bootstrap.php`, a pasta `src/`, `schema.sql`, `config.example.php` e o arquivo oculto `.htaccess`. (Dá para enviar o zip, extrair e mover os arquivos.)
-4. Dentro de `aut2x-privado`, copie `config.example.php` para **`config.php`** e preencha:
-   - `db`: host `localhost`, porta `3306`, nome do banco, usuário e senha anotados no passo 1;
-   - `codigo_instalacao`: um texto longo e aleatório, usado uma única vez para criar o primeiro administrador;
-   - `fuso`: deixe `America/Sao_Paulo`, se for o caso.
-5. **Permissões:** pasta `aut2x-privado` com **750** e `config.php` com **600** (clique com o botão direito › Permissões). Se o site der erro 500 com essas permissões, use 755 e 644, que também são seguras aqui porque a pasta está fora da `public_html`.
+No fim, as pastas da sua conta devem ficar assim:
 
-O `index.php` público encontra a `aut2x-privado` sozinho: procura até cinco pastas acima dele e na pasta pessoal da conta.
+```
+/home/u123456789/                 ← raiz da sua conta (pasta pessoal)
+├── aut2x-privado/                ← parte PRIVADA (fora da public_html)
+│   ├── .htaccess                 ← arquivo oculto, bloqueia acesso pela web
+│   ├── bootstrap.php
+│   ├── config.example.php        ← modelo
+│   ├── config.php                ← SEU arquivo, com a senha do banco
+│   ├── schema.sql
+│   └── src/
+│       ├── Api.php
+│       ├── Core.php
+│       ├── Db.php
+│       ├── Erro.php
+│       └── Sessao.php
+└── domains/
+    └── seudominio.com.br/
+        └── public_html/
+            └── aut2x/            ← parte PÚBLICA
+                ├── .htaccess     ← arquivo oculto
+                ├── index.php
+                └── painel/
+                    ├── app.css
+                    ├── app.js
+                    ├── index.html
+                    └── logo.svg
+```
 
-### 3. Parte pública
+> **Arquivos ocultos.** Os arquivos que começam com ponto (`.htaccess`) ficam escondidos no Gerenciador de arquivos. Para vê-los, abra as configurações do Gerenciador (ícone de engrenagem) e marque **Mostrar arquivos ocultos**. Sem eles o Aut2x não funciona ou fica menos protegido.
 
-**Opção A, deploy via Git (recomendada).** O GitHub Action [`deploy.yml`](.github/workflows/deploy.yml) mantém o branch **`deploy`** com apenas o conteúdo de `public/`, atualizado a cada mudança na `main`. O código privado nunca entra nesse branch.
+### Passo 1. Conferir a hospedagem
+
+1. No hPanel, abra **Avançado › Configuração do PHP** e confira que a versão é **7.4 ou mais nova** (8.2 é a recomendada).
+2. Em **Segurança › SSL**, confira que o domínio tem certificado ativo (o endereço abre com `https://`).
+
+### Passo 2. Criar o banco de dados
+
+1. No hPanel, abra **Bancos de dados › Gerenciamento**.
+2. Preencha o nome do banco, o nome do usuário e uma senha forte. O Hostinger coloca o prefixo da conta na frente, por exemplo: banco `u123456789_aut2x` e usuário `u123456789_aut2x`.
+3. Clique em **Criar** e **anote os três**: nome do banco, usuário e senha. Você vai precisar deles no passo 4.
+
+Não precisa criar tabelas: o Aut2x cria tudo sozinho no primeiro acesso.
+
+### Passo 3. Enviar a parte privada
+
+1. Baixe o arquivo **`aut2x.zip`** da versão mais recente na página de [Releases](../../releases) do repositório.
+2. No hPanel, abra **Arquivos › Gerenciador de arquivos**. Ele abre na **raiz da conta** (`/home/u123456789/`), a pasta onde aparecem `domains` e `public_html`. Fique nela.
+3. Envie o `aut2x.zip` para essa raiz (botão de upload) e, depois, clique com o botão direito no zip › **Extrair**, extraindo **na própria raiz** (`/`).
+4. A extração cria duas pastas na raiz:
+   - **`aut2x-privado`**: é a parte privada, já no lugar certo;
+   - **`public`**: é a parte pública. Se você for usar o deploy via Git (passo 5), **apague a pasta `public`**. Se for usar a opção pelo zip, guarde-a para o passo 5.
+5. Apague o `aut2x.zip`, que não é mais necessário.
+
+> **Atenção: extraia na raiz, não dentro de `aut2x-privado`.** Se você extrair o zip dentro da pasta `aut2x-privado`, os arquivos ficam um nível abaixo do esperado, assim: `aut2x-privado/aut2x-privado/bootstrap.php`. O Aut2x não encontra o código e responde `nao_instalado`.
+>
+> **Como corrigir:** abra a pasta de dentro (`aut2x-privado/aut2x-privado`), marque **todos** os itens, inclusive o `.htaccess` oculto, e mova para a pasta de fora (`/aut2x-privado`). Depois apague a pasta interna, agora vazia, e a pasta `public` que tenha sido extraída ali dentro.
+>
+> **Se você já tinha um `config.php`** em `aut2x-privado`, não o sobrescreva: o zip não traz `config.php`, então os arquivos novos nunca apagam o seu.
+
+### Passo 4. Criar o `config.php`
+
+O `config.php` diz ao Aut2x como entrar no banco. Ele nunca vai para o GitHub.
+
+1. Dentro de `aut2x-privado`, clique com o botão direito em `config.example.php` › **Copiar** e dê à cópia o nome **`config.php`**.
+2. Abra o `config.php` para editar (duplo clique) e troque os valores de exemplo:
+
+   ```php
+   'db' => array(
+       'host'    => 'localhost',               // deixe assim
+       'porta'   => 3306,                      // deixe assim
+       'nome'    => 'u123456789_aut2x',        // nome do banco do passo 2
+       'usuario' => 'u123456789_aut2x',        // usuário do banco do passo 2
+       'senha'   => 'a-senha-do-banco',        // senha do banco do passo 2
+   ),
+
+   'codigo_instalacao' => 'Xk7-pera-azul-93-trovao-Lm2',   // invente um texto longo
+   ```
+
+   - Mantenha as aspas simples em volta de cada valor e a vírgula no fim da linha.
+   - O **`codigo_instalacao`** é uma senha de uso único: você vai digitá-lo uma vez, no passo 7, para criar o administrador do painel. Use pelo menos 12 caracteres, misturando letras, números e símbolos. **Quando for digitar no painel, use só o texto, sem as aspas.** No exemplo acima, digite `Xk7-pera-azul-93-trovao-Lm2`.
+   - Deixe `'fuso' => 'America/Sao_Paulo'` e `'depurar' => false` como estão.
+3. Salve.
+4. **Permissões** (botão direito › Permissões):
+   - `config.php`: **600** é o recomendado (só o dono lê e grava). **644** também funciona e é aceitável aqui, porque a pasta está fora da `public_html`.
+   - pasta `aut2x-privado`: **755** (padrão) ou **750**.
+   - Se o site der erro 500 depois de mudar permissões, volte para 755 (pasta) e 644 (arquivo).
+
+### Passo 5. Enviar a parte pública
+
+Escolha **uma** das opções.
+
+**Opção A: deploy via Git (recomendada, facilita as atualizações)**
+
+O repositório tem um branch chamado **`deploy`** que contém **só** a parte pública. Ele é atualizado automaticamente pelo GitHub a cada mudança no projeto, e nunca contém código privado nem senhas.
 
 1. No hPanel, abra **Avançado › Git**.
-2. Em **Criar um novo repositório**, informe:
-   - Repositório: `https://github.com/roberto-severo/aut2x.git`
-   - Branch: `deploy`
-   - Diretório: `aut2x` (a pasta precisa estar vazia ou não existir)
-3. Clique em **Criar** e depois em **Implantar** (Deploy). Os arquivos aparecem em `public_html/aut2x`.
-4. Para atualizar depois de uma mudança no repositório, clique em **Implantar** de novo (ou ative a implantação automática com o webhook que o hPanel mostra).
+2. Em **Criar um novo repositório**, preencha:
+   - **Endereço do repositório:** `https://github.com/roberto-severo/aut2x.git`
+   - **Branch:** `deploy`
+   - **Diretório:** `aut2x` (a pasta `public_html/aut2x` precisa estar vazia ou ainda não existir)
+3. Clique em **Criar** e depois em **Implantar** (Deploy).
+4. Confira no Gerenciador de arquivos que `public_html/aut2x` tem `index.php`, `.htaccess` e a pasta `painel`. Também aparece uma pasta oculta `.git`: é normal, e o `.htaccess` já bloqueia o acesso a ela.
 
-O `.htaccess` já bloqueia o acesso à pasta `.git` que o deploy cria.
+**Opção B: pelo zip**
 
-**Opção B, pelo zip.** Envie o conteúdo da pasta `public/` do zip (inclusive o arquivo oculto `.htaccess`) para `public_html/aut2x`.
+1. No Gerenciador de arquivos, crie a pasta `public_html/aut2x` (dentro de `domains/seudominio.com.br/public_html`).
+2. Abra a pasta `public` extraída no passo 3, marque **todos** os itens (inclusive o `.htaccess` oculto) e mova para `public_html/aut2x`.
+3. Apague a pasta `public`, agora vazia.
 
-### 4. Primeiro acesso
+### Passo 6. Testar
 
-1. Abra `https://seudominio.com.br/aut2x/v1/status`. A resposta deve ser `{"ok":true,"servico":"Aut2x","versao":"...","banco":"ok","schema":"1"}`. Essa chamada confirma a conexão com o banco e **cria as tabelas** (se preferir, dá para importar `schema.sql` pela aba **Importar** do phpMyAdmin antes; ele pode ser importado mais de uma vez sem apagar dados).
-2. Abra `https://seudominio.com.br/aut2x/`. Na primeira vez aparece **Criar o administrador**: informe o código de instalação do `config.php`, o usuário e uma senha de pelo menos 10 caracteres. Depois disso essa tela some e o painel pede login.
-3. No painel, cadastre as aplicações (a chave aparece uma vez: guarde na configuração do servidor de cada aplicação), crie os usuários e confira em **Testar API**.
-4. Opcional: em **Configurações**, gere a chave de admin para usar a API de administração (ou para gerir usuários pelo chat com o Claude).
+Abra no navegador:
+
+```
+https://seudominio.com.br/aut2x/v1/status
+```
+
+Deve aparecer uma linha assim:
+
+```json
+{"ok":true,"servico":"Aut2x","versao":"2.0.1","banco":"ok","schema":"1"}
+```
+
+- `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
+- `"schema":"1"` quer dizer que as tabelas foram criadas (isso acontece sozinho nesse primeiro acesso).
+
+Se aparecer outra coisa, veja [Se algo der errado](#se-algo-der-errado).
+
+### Passo 7. Criar o administrador do painel
+
+1. Abra `https://seudominio.com.br/aut2x/`. Na primeira vez aparece a tela **Criar o administrador**.
+2. Preencha:
+   - **Código de instalação:** o valor do `codigo_instalacao` do seu `config.php`, **sem as aspas**;
+   - **Usuário do administrador:** por exemplo, `admin` ou o seu nome (sem espaços nem acentos);
+   - **Senha:** pelo menos 10 caracteres. Guarde num gerenciador de senhas.
+3. Clique em **Criar e entrar**. A partir daí, essa tela não aparece mais e o painel sempre pede usuário e senha.
+4. **Recomendado:** volte ao `config.php` e troque o `codigo_instalacao` por outro texto qualquer (ou apague o valor, deixando `''`). Ele não serve para mais nada depois que o administrador existe, e assim não fica uma senha esquecida no servidor.
+
+### Passo 8. Cadastrar a primeira aplicação
+
+1. No painel, abra **Aplicações › Nova aplicação**.
+2. Informe o nome (ex.: `Interpres`) e, se quiser, uma descrição. Clique em **Criar e gerar chave**.
+3. Aparece a **chave de API** da aplicação, algo como `a2x_3f9c…` (44 caracteres). **Ela só aparece agora.** Clique em **Copiar** e guarde na configuração do servidor dessa aplicação (veja [API de login](#api-de-login-usada-pelas-aplicações)). Se perder, gere outra no botão **Gerar nova chave**.
+4. Abra **Usuários › Novo usuário**, escolha a aplicação, crie um usuário e uma senha.
+5. Abra **Testar API**, escolha a aplicação, digite o usuário e a senha e clique em **Enviar requisição**. A resposta deve ser `HTTP 200` com `"ok": true`.
+
+Pronto: o Aut2x está funcionando. Opcional: em **Configurações**, gere a **chave de admin** para usar a API de administração (ou para gerir usuários pelo chat com o Claude).
 
 ### Se algo der errado
 
-| Sintoma | Causa provável |
+| O que aparece em `/v1/status` | O que fazer |
 |---|---|
-| `{"erro":"nao_instalado"}` | A pasta `aut2x-privado` não foi encontrada ou está sem o `bootstrap.php`. |
-| `{"erro":"nao_configurado"}` | Falta o `config.php` dentro de `aut2x-privado`. |
-| `{"erro":"erro_interno"}` em `/v1/status` | Dados do banco errados no `config.php`. Para ver o detalhe, ponha `'depurar' => true` no `config.php`, teste e volte para `false`. |
-| 404 em `/aut2x/v1/status` | O `.htaccess` não foi enviado (arquivo oculto) para `public_html/aut2x`. |
-| Erro 500 genérico do servidor | Permissões restritivas demais: use 755 na pasta e 644 no `config.php`. |
+| `"erro":"nao_instalado"` | O Aut2x não achou a parte privada. Confira se a pasta se chama exatamente `aut2x-privado`, se está na raiz da conta (fora da `public_html`) e se o `bootstrap.php` está direto nela, e não numa subpasta (veja a atenção do passo 3). |
+| `"erro":"nao_configurado"` | Falta o `config.php` dentro de `aut2x-privado` (passo 4). |
+| `"erro":"erro_interno"` | Quase sempre é nome do banco, usuário ou senha errados no `config.php`. Para ver o detalhe, troque `'depurar' => false` por `true`, recarregue a página, corrija e **volte para `false`**. |
+| Página "404 Not Found" | Falta o `.htaccess` em `public_html/aut2x` (arquivo oculto, passo 5). |
+| "500 Internal Server Error" | Permissões restritivas demais: use 755 na pasta e 644 no `config.php`. Também pode ser um erro de digitação no `config.php` (aspa ou vírgula faltando). |
 
-### Atualizar
+No painel, se o código de instalação for recusado, confira se você digitou o valor **sem as aspas** e exatamente igual ao `config.php` (maiúsculas e minúsculas contam).
 
-- **Parte pública:** clique em **Implantar** no hPanel (opção A) ou envie de novo a pasta `public/` do zip (opção B).
-- **Parte privada:** envie os arquivos novos de `aut2x-privado/` do zip por cima, **sem apagar o `config.php`**. Se a versão mudar o banco, as notas da release dizem o que fazer.
+### Como atualizar para uma versão nova
+
+- **Parte pública:** com a opção A, abra **Avançado › Git** no hPanel e clique em **Implantar**. Com a opção B, envie de novo o conteúdo da pasta `public` do zip novo para `public_html/aut2x`.
+- **Parte privada:** baixe o zip novo, extraia na raiz da conta (como no passo 3) e confirme a substituição dos arquivos. O seu `config.php` não é afetado, porque o zip não traz esse arquivo. Apague a pasta `public` extraída se usa a opção A.
+- Se a versão mudar o banco, as notas da release dizem o que fazer.
 
 ## API de login (usada pelas aplicações)
 
