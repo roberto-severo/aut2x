@@ -1,0 +1,302 @@
+/* Aut2x · painel administrativo. Consome a API em ../v1/ com a sessão do navegador. */
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const API = new URL('../v1/', location.href).href;
+const nf = n => Number(n || 0).toLocaleString('pt-BR');
+const f2 = n => String(n).padStart(2, '0');
+const fD = iso => { if (!iso) return '—'; const d = new Date(iso); return f2(d.getDate()) + '/' + f2(d.getMonth() + 1) + '/' + d.getFullYear(); };
+const fDT = iso => { if (!iso) return '—'; const d = new Date(iso); return fD(iso) + ' ' + f2(d.getHours()) + ':' + f2(d.getMinutes()); };
+const fDTs = iso => fDT(iso) + ':' + f2(new Date(iso).getSeconds());
+const CORES = ['#0f766e', '#7c3aed', '#c2410c', '#2563eb', '#be185d', '#4d7c0f', '#475569'];
+const ORIGEM = { teste: 'teste no painel', admin: 'API de admin', painel: 'login do painel' };
+
+let csrf = '', admin = null, apps = [];
+
+/* rótulos das células nas tabelas empilhadas do celular */
+new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; const h = c.closest('table').rows[0].cells[i]; c.dataset.l = h ? h.textContent : ''; } }).observe(document.body, { childList: true, subtree: true });
+
+/* ---------- comunicação ---------- */
+async function api(metodo, caminho, corpo) {
+	const op = { method: metodo, credentials: 'same-origin', headers: { Accept: 'application/json' } };
+	if (metodo !== 'GET') op.headers['X-CSRF-Token'] = csrf;
+	if (corpo !== undefined) { op.headers['Content-Type'] = 'application/json'; op.body = JSON.stringify(corpo); }
+	let r, d;
+	try { r = await fetch(API + caminho, op); } catch (e) { throw new Error('Sem conexão com o servidor.'); }
+	try { d = await r.json(); } catch (e) { d = {}; }
+	if (r.status === 401 && caminho.indexOf('painel/') !== 0) { admin = null; route(); throw new Error('Sessão encerrada. Entre novamente.'); }
+	if (!r.ok) { const e = new Error(d.mensagem || ('Erro ' + r.status)); e.status = r.status; e.codigo = d.erro; throw e; }
+	return d;
+}
+
+/* ---------- toast, copiar, modal ---------- */
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); };
+const copy = txt => { (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copiado'), () => toast('Selecione o texto e copie')); };
+const ov = $('#ov'), mb = $('#mb');
+const openM = (html, mount) => { mb.innerHTML = html; ov.classList.add('on'); mount && mount(); const f = mb.querySelector('input,select,button'); f && f.focus(); };
+const closeM = () => { ov.classList.remove('on'); mb.innerHTML = ''; };
+ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-x]')) closeM(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('on')) closeM(); });
+const falha = e => toast(e.message || 'Algo deu errado.');
+const confirmar = (titulo, texto, botao, perigo, acao) => openM(`<h2>${esc(titulo)}</h2><p class="hint">${texto}</p><div class="acts"><button class="btn" data-x>Cancelar</button><button class="btn ${perigo ? 'dark' : 'pri'}" id="mok">${esc(botao)}</button></div>`,
+	() => $('#mok').addEventListener('click', async () => { $('#mok').disabled = true; try { await acao(); closeM(); } catch (e) { $('#mok').disabled = false; falha(e); } }));
+const mostrarChave = (titulo, texto, chave) => openM(`<h2>${esc(titulo)}</h2><p class="hint">${texto}</p><div class="newkey"><code id="nk">${esc(chave)}</code><button class="btn sm" id="cpk">Copiar</button></div><p class="hint">Esta é a única vez que a chave aparece. O Aut2x guarda apenas o hash dela.</p><div class="acts"><button class="btn pri" data-x>Já guardei a chave</button></div>`,
+	() => $('#cpk').addEventListener('click', () => copy(chave)));
+const gerarSenha = () => { const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(14); crypto.getRandomValues(a); return Array.from(a, x => abc[x % abc.length]).join(''); };
+const appb = (nome, cor) => nome ? `<span class="appb"><i style="background:${esc(cor)}"></i>${esc(nome)}</span>` : '<span class="hint">—</span>';
+const tag = (ok, s, n) => ok ? `<span class="tag ok">${s || 'Sucesso'}</span>` : `<span class="tag no">${n || 'Falha'}</span>`;
+const ini = n => { const p = n.trim().split(/\s+/); return ((p[0] || '')[0] + (p[1] ? p[1][0] : (p[0] || '')[1] || '')).toUpperCase(); };
+
+/* ---------- rotas ---------- */
+const views = ['painel', 'aplicacoes', 'usuarios', 'logs', 'testar', 'config'];
+const show = id => {
+	document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
+	document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
+};
+async function route() {
+	if (!admin) {
+		$('#app').style.display = 'none';
+		show('login');
+		return;
+	}
+	$('#app').style.display = '';
+	$('#quem').textContent = admin.usuario;
+	const h = (location.hash || '#painel').slice(1).split('?')[0];
+	const v = views.includes(h) ? h : 'painel';
+	show(v);
+	window.scrollTo(0, 0);
+	try {
+		apps = (await api('GET', 'admin/aplicacoes')).aplicacoes;
+		({ painel: rPainel, aplicacoes: rApps, usuarios: rUsers, logs: rLogs, testar: rTest, config: rConfig })[v]();
+	} catch (e) { falha(e); }
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- login e instalação ---------- */
+async function iniciar() {
+	try {
+		const e = await api('GET', 'painel/estado');
+		csrf = e.csrf; admin = e.admin;
+		$('#flogin').hidden = !e.instalado; $('#finst').hidden = e.instalado;
+	} catch (e) { $('#lerr').textContent = e.message; }
+	route();
+}
+$('#flogin').addEventListener('submit', async e => {
+	e.preventDefault(); $('#lerr').textContent = '';
+	try { const r = await api('POST', 'painel/entrar', { usuario: $('#lu').value, senha: $('#lp').value }); csrf = r.csrf; admin = r.admin; $('#lp').value = ''; route(); }
+	catch (err) { $('#lerr').textContent = err.message; }
+});
+$('#finst').addEventListener('submit', async e => {
+	e.preventDefault(); $('#ierr').textContent = '';
+	try { const r = await api('POST', 'painel/instalar', { codigo: $('#ic').value, usuario: $('#iu').value, senha: $('#ip').value }); csrf = r.csrf; admin = r.admin; location.hash = '#aplicacoes'; route(); toast('Administrador criado'); }
+	catch (err) { $('#ierr').textContent = err.message; }
+});
+$('#sair').addEventListener('click', async () => { try { const r = await api('POST', 'painel/sair'); csrf = r.csrf; } catch (e) { /* segue */ } admin = null; $('#flogin').hidden = false; $('#finst').hidden = true; route(); });
+
+/* ---------- painel ---------- */
+async function rPainel() {
+	const r = await api('GET', 'admin/resumo?dias=7');
+	const t = r.totais, t1 = r.totais_24h, tot = t.sucesso + t.falha;
+	const ativas = r.aplicacoes.filter(a => a.ativa).length, uat = r.aplicacoes.reduce((s, a) => s + a.usuarios_ativos, 0);
+	const kpi = (n, l, d) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div><div class="d hint">${d}</div></div>`;
+	$('#kpis').innerHTML = kpi(nf(t1.sucesso + t1.falha), 'Tentativas nas últimas 24 h', nf(t1.falha) + ' falhas')
+		+ kpi((tot ? (100 * t.sucesso / tot).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0') + '%', 'Taxa de sucesso em 7 dias', nf(tot) + ' tentativas')
+		+ kpi(nf(t.usuarios), 'Usuários que entraram em 7 dias', nf(uat) + ' ativos no total')
+		+ kpi(nf(ativas), 'Aplicações ativas', nf(r.aplicacoes.length) + ' cadastradas');
+	const s = r.serie_14_dias, max = Math.max(1, ...s.map(d => d.ok + d.falha));
+	const rot = d => d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7);
+	$('#chart').innerHTML = s.map(d => `<div class="col" data-t="${rot(d)}: ${d.ok} ok, ${d.falha} falhas"><i class="s" style="height:${100 * d.ok / max}%"></i><i class="f" style="height:${100 * d.falha / max}%"></i></div>`).join('');
+	$('#xl').innerHTML = s.map((d, i) => `<span>${i % 2 === 0 || i === s.length - 1 ? rot(d) : ''}</span>`).join('');
+	$('#byapp').innerHTML = r.aplicacoes.length ? r.aplicacoes.map(a => { const n = a.sucesso + a.falha, p = n ? Math.round(100 * a.sucesso / n) : 0; return `<div><div class="row"><a href="#logs?app=${esc(a.aplicacao)}" data-logapp="${esc(a.aplicacao)}">${appb(a.nome, a.cor)}</a><span class="hint">${nf(n)} tentativas · ${p}% ok</span></div><div class="bar"><i style="width:${p}%"></i></div></div>`; }).join('')
+		: '<p class="empty">Nenhuma aplicação ainda. <a href="#aplicacoes">Cadastre a primeira</a>.</p>';
+	$('#rfail').innerHTML = r.falhas_recentes.length ? r.falhas_recentes.map(l => `<tr><td class="nw">${fDT(l.em)}</td><td>${appb(l.app_nome, l.app_cor)}</td><td class="mono">${esc(l.usuario)}</td><td>${esc(l.motivo)}${l.origem !== 'api' ? ` <span class="tag mu">${esc(ORIGEM[l.origem] || l.origem)}</span>` : ''}</td><td class="mono nw">${esc(l.ip)}</td></tr>`).join('')
+		: '<tr><td colspan="5" class="empty">Nenhuma falha nos últimos 7 dias.</td></tr>';
+}
+document.addEventListener('click', e => {
+	const a = e.target.closest('[data-logapp]'); if (a) { e.preventDefault(); lf.app = a.dataset.logapp; lf.pag = 1; location.hash = '#logs'; }
+	const f = e.target.closest('[data-falhas]'); if (f) { e.preventDefault(); lf.res = '0'; lf.pag = 1; location.hash = '#logs'; }
+});
+
+/* ---------- aplicações ---------- */
+function rApps() {
+	$('#apps').innerHTML = apps.length ? apps.map(a => `<div class="card app${a.ativa ? '' : ' off'}">
+	<h2><span class="ini" style="background:${esc(a.cor)}">${esc(ini(a.nome))}</span><span>${esc(a.nome)}<small>${esc(a.slug)}</small></span></h2>
+	<p class="hint" style="margin:8px 0 0">${esc(a.descricao || 'Sem descrição')}</p>
+	<div class="key"><code>${a.tem_chave ? 'a2x_••••••••••••' + esc(a.chave_fim) : 'Sem chave: chamadas recusadas'}</code>${!a.ativa ? '<span class="tag mu">Desativada</span>' : a.tem_chave ? '<span class="tag ok">Ativa</span>' : '<span class="tag no">Revogada</span>'}</div>
+	<p class="hint" style="margin:0">${a.tem_chave ? 'Chave gerada em ' + fD(a.chave_criada_em) : 'Gere uma chave para voltar a aceitar logins.'}</p>
+	<div class="stats"><div><b>${nf(a.usuarios_ativos)}</b><span>usuários ativos</span></div><div><b>${nf(a.sucesso_7d)}</b><span>logins em 7 dias</span></div><div><b>${nf(a.falha_7d)}</b><span>falhas em 7 dias</span></div></div>
+	<div class="acts"><button class="btn sm" data-a="key" data-id="${a.id}">${a.tem_chave ? 'Gerar nova chave' : 'Gerar chave'}</button>${a.tem_chave ? `<button class="btn sm dan" data-a="rev" data-id="${a.id}">Revogar</button>` : ''}<button class="btn sm" data-a="edit" data-id="${a.id}">Editar</button><button class="btn sm" data-a="users" data-id="${a.id}">Usuários</button><button class="btn sm" data-a="logs" data-id="${a.id}">Logs</button></div>
+	</div>`).join('') : '<div class="card empty">Nenhuma aplicação cadastrada ainda. Clique em <b>Nova aplicação</b>.</div>';
+}
+const coresHtml = sel => `<div class="colors">${CORES.map(c => `<label><input type="radio" name="cor" value="${c}" ${c === sel ? 'checked' : ''}><span style="background:${c}" title="${c}"></span></label>`).join('')}</div>`;
+$('#novaApp').addEventListener('click', () => openM(`<h2>Nova aplicação</h2><p class="hint">A chave de API é gerada na hora e aparece uma única vez.</p>
+	<form id="fna" novalidate><div class="field"><label for="na">Nome</label><input id="na" required maxlength="100" placeholder="ex.: Interpres"></div>
+	<div class="field"><label for="ns">Identificador (opcional)</label><input id="ns" maxlength="60" placeholder="gerado a partir do nome" class="mono"><span class="hint">Letras minúsculas, números e hífens. Não muda depois.</span></div>
+	<div class="field"><label for="nd">Descrição</label><input id="nd" maxlength="255"></div>
+	<div class="field"><label>Cor</label>${coresHtml(CORES[apps.length % CORES.length])}</div>
+	<div class="errtxt" id="nerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Criar e gerar chave</button></div></form>`,
+	() => $('#fna').addEventListener('submit', async e => {
+		e.preventDefault();
+		try {
+			const r = await api('POST', 'admin/aplicacoes', { nome: $('#na').value, slug: $('#ns').value, descricao: $('#nd').value, cor: (mb.querySelector('[name=cor]:checked') || {}).value });
+			await route(); mostrarChave('Aplicação ' + r.aplicacao.nome + ' criada', 'Copie a chave de API e guarde na configuração do servidor da aplicação.', r.chave);
+		} catch (err) { $('#nerr').textContent = err.message; }
+	})));
+$('#apps').addEventListener('click', e => {
+	const b = e.target.closest('[data-a]'); if (!b) return;
+	const a = apps.find(x => x.id === +b.dataset.id); if (!a) return;
+	if (b.dataset.a === 'users') { uf.app = a.slug; uf.pag = 1; location.hash = '#usuarios'; }
+	if (b.dataset.a === 'logs') { lf.app = a.slug; lf.pag = 1; location.hash = '#logs'; }
+	if (b.dataset.a === 'key') confirmar(a.tem_chave ? 'Gerar nova chave?' : 'Gerar chave?', a.tem_chave ? `A chave atual de <b>${esc(a.nome)}</b> deixa de funcionar na hora. Atualize a configuração da aplicação logo em seguida.` : `Gera uma chave de API para <b>${esc(a.nome)}</b>.`, 'Gerar chave', false,
+		async () => { const r = await api('POST', 'admin/aplicacoes/' + a.id + '/chave'); await route(); mostrarChave('Nova chave de ' + a.nome, 'A anterior já não funciona. Copie esta e atualize a aplicação.', r.chave); });
+	if (b.dataset.a === 'rev') confirmar('Revogar a chave?', `Todas as chamadas de <b>${esc(a.nome)}</b> passam a ser recusadas com erro 403 até que uma nova chave seja gerada.`, 'Revogar', true,
+		async () => { await api('DELETE', 'admin/aplicacoes/' + a.id + '/chave'); toast('Chave revogada'); route(); });
+	if (b.dataset.a === 'edit') openM(`<h2>Editar ${esc(a.nome)}</h2><form id="fea" novalidate>
+		<div class="field"><label for="ea">Nome</label><input id="ea" maxlength="100" value="${esc(a.nome)}"></div>
+		<div class="field"><label for="ed">Descrição</label><input id="ed" maxlength="255" value="${esc(a.descricao)}"></div>
+		<div class="field"><label>Cor</label>${coresHtml(a.cor)}</div>
+		<label class="chk"><input type="checkbox" id="eat" ${a.ativa ? 'checked' : ''}> Aplicação ativa (desmarque para recusar todos os logins dela)</label>
+		<div class="errtxt" id="eerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar</button></div></form>`,
+		() => $('#fea').addEventListener('submit', async e => {
+			e.preventDefault();
+			const corp = { nome: $('#ea').value, descricao: $('#ed').value, ativa: $('#eat').checked }, c = mb.querySelector('[name=cor]:checked'); if (c) corp.cor = c.value;
+			try { await api('PATCH', 'admin/aplicacoes/' + a.id, corp); closeM(); toast('Aplicação atualizada'); route(); } catch (err) { $('#eerr').textContent = err.message; }
+		}));
+});
+
+/* ---------- usuários ---------- */
+const uf = { app: '', busca: '', ativo: '', pag: 1 };
+let ulist = [];
+const chips = (el, atual, todos, on) => {
+	el.innerHTML = `<button class="chip ${atual === '' ? 'on' : ''}" data-c="">${todos}</button>` + apps.map(a => `<button class="chip ${atual === a.slug ? 'on' : ''}" data-c="${esc(a.slug)}">${esc(a.nome)}</button>`).join('');
+	el.onclick = e => { const b = e.target.closest('[data-c]'); if (b) on(b.dataset.c); };
+};
+async function rUsers() {
+	chips($('#uchips'), uf.app, 'Todas as aplicações', c => { uf.app = c; uf.pag = 1; rUsers(); });
+	$('#ubusca').value = uf.busca; $('#ust').value = uf.ativo;
+	const q = new URLSearchParams({ pagina: uf.pag, por_pagina: 50 });
+	if (uf.app) q.set('aplicacao', uf.app); if (uf.busca) q.set('busca', uf.busca); if (uf.ativo) q.set('ativo', uf.ativo);
+	try {
+		const r = await api('GET', 'admin/usuarios?' + q);
+		ulist = r.usuarios;
+		$('#utb').innerHTML = ulist.length ? ulist.map(u => `<tr><td><b class="mono">${esc(u.usuario)}</b></td><td>${appb(u.app_nome, u.app_cor)}</td><td>${tag(u.ativo, 'Ativo', 'Inativo')}</td><td class="nw">${fD(u.criado_em)}</td><td class="nw">${fDT(u.ultimo_acesso)}</td><td><div class="acts"><button class="btn sm" data-u="pw" data-id="${u.id}">Alterar senha</button><button class="btn sm" data-u="tg" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn sm dan" data-u="del" data-id="${u.id}">Excluir</button></div></td></tr>`).join('')
+			: `<tr><td colspan="6" class="empty">${apps.length ? 'Nenhum usuário encontrado.' : 'Cadastre uma <a href="#aplicacoes">aplicação</a> antes de criar usuários.'}</td></tr>`;
+		const ini = r.total ? (r.pagina - 1) * r.por_pagina + 1 : 0;
+		$('#upinfo').textContent = `${nf(ini)}–${nf(Math.min(r.total, r.pagina * r.por_pagina))} de ${nf(r.total)}`;
+		$('#uprev').disabled = r.pagina <= 1; $('#unext').disabled = r.pagina * r.por_pagina >= r.total;
+	} catch (e) { falha(e); }
+}
+let ut; $('#ubusca').addEventListener('input', () => { clearTimeout(ut); ut = setTimeout(() => { uf.busca = $('#ubusca').value.trim(); uf.pag = 1; rUsers(); }, 300); });
+$('#ust').addEventListener('change', () => { uf.ativo = $('#ust').value; uf.pag = 1; rUsers(); });
+$('#uprev').addEventListener('click', () => { uf.pag--; rUsers(); });
+$('#unext').addEventListener('click', () => { uf.pag++; rUsers(); });
+$('#novoUser').addEventListener('click', () => {
+	if (!apps.length) { toast('Cadastre uma aplicação primeiro'); return; }
+	openM(`<h2>Novo usuário</h2><form id="fnu" novalidate>
+	<div class="field"><label for="nua">Aplicação</label><select id="nua">${apps.map(a => `<option value="${esc(a.slug)}" ${a.slug === uf.app ? 'selected' : ''}>${esc(a.nome)}${a.ativa ? '' : ' (desativada)'}</option>`).join('')}</select></div>
+	<div class="field"><label for="nun">Nome de usuário</label><input id="nun" maxlength="60" autocomplete="off" placeholder="ex.: maria.souza" class="mono"><span class="hint">Sem acentos nem espaços. Gravado em minúsculas.</span></div>
+	<div class="field"><label for="nup">Senha inicial</label><div class="pw"><input id="nup" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div><span class="hint">Mínimo de 8 caracteres. Repasse ao usuário por um canal seguro.</span></div>
+	<label class="chk"><input type="checkbox" id="nuat" checked> Ativo</label>
+	<div class="errtxt" id="nuerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Criar usuário</button></div></form>`, () => {
+		$('#gen').addEventListener('click', () => { $('#nup').value = gerarSenha(); });
+		$('#fnu').addEventListener('submit', async e => {
+			e.preventDefault();
+			try { const r = await api('POST', 'admin/usuarios', { aplicacao: $('#nua').value, usuario: $('#nun').value, senha: $('#nup').value, ativo: $('#nuat').checked }); closeM(); toast('Usuário ' + r.usuario.usuario + ' criado'); uf.app = r.usuario.aplicacao; rUsers(); }
+			catch (err) { $('#nuerr').textContent = err.message; }
+		});
+	});
+});
+$('#utb').addEventListener('click', e => {
+	const b = e.target.closest('[data-u]'); if (!b) return;
+	const u = ulist.find(x => x.id === +b.dataset.id); if (!u) return;
+	if (b.dataset.u === 'tg') api('PATCH', 'admin/usuarios/' + u.id, { ativo: !u.ativo }).then(() => { toast(u.usuario + (u.ativo ? ' desativado' : ' ativado')); rUsers(); }, falha);
+	if (b.dataset.u === 'del') confirmar('Excluir ' + u.usuario + '?', `O usuário sai de <b>${esc(u.app_nome)}</b> e isso não pode ser desfeito. Para só bloquear o acesso, use Desativar.`, 'Excluir', true,
+		async () => { await api('DELETE', 'admin/usuarios/' + u.id); toast('Usuário excluído'); rUsers(); });
+	if (b.dataset.u === 'pw') openM(`<h2>Nova senha para ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}</p><form id="fpw" novalidate><div class="field"><label for="pwn">Nova senha</label><div class="pw"><input id="pwn" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div></div><div class="errtxt" id="pwerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar senha</button></div></form>`, () => {
+		$('#gen').addEventListener('click', () => { $('#pwn').value = gerarSenha(); });
+		$('#fpw').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { senha: $('#pwn').value }); closeM(); toast('Senha alterada'); } catch (err) { $('#pwerr').textContent = err.message; } });
+	});
+});
+
+/* ---------- logs ---------- */
+const lf = { app: '', res: '', dias: '7', busca: '', pag: 1 };
+const lquery = () => { const q = new URLSearchParams({ dias: lf.dias }); if (lf.app) q.set('aplicacao', lf.app); if (lf.res) q.set('resultado', lf.res); if (lf.busca) q.set('busca', lf.busca); return q; };
+async function rLogs() {
+	chips($('#lchips'), lf.app, 'Geral', c => { lf.app = c; lf.pag = 1; rLogs(); });
+	$('#lres').value = lf.res; $('#lper').value = lf.dias; $('#lbusca').value = lf.busca;
+	const a = apps.find(x => x.slug === lf.app);
+	$('#ltit').textContent = a ? 'Logs de ' + a.nome : 'Logs de autenticação';
+	$('#lsub').textContent = a ? 'Tentativas de login recebidas com a chave de ' + a.nome + '.' : 'Visão geral: todas as aplicações, chamadas com chave inválida, API de admin e logins no painel.';
+	const q = lquery(); q.set('pagina', lf.pag); q.set('por_pagina', 50);
+	try {
+		const r = await api('GET', 'admin/logs?' + q), t = r.totais, tot = t.sucesso + t.falha, pct = n => tot ? (100 * n / tot).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '';
+		const kpi = (n, l, d) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div><div class="d hint">${d}</div></div>`;
+		$('#lkpis').innerHTML = kpi(nf(tot), 'Tentativas no período', '') + kpi(nf(t.sucesso), 'Sucessos', pct(t.sucesso)) + kpi(nf(t.falha), 'Falhas', pct(t.falha)) + kpi(nf(t.usuarios), 'Usuários distintos com sucesso', '');
+		$('#ltb').innerHTML = r.logs.length ? r.logs.map(l => `<tr><td class="nw">${fDTs(l.em)}</td><td>${appb(l.app_nome, l.app_cor)}</td><td class="mono">${esc(l.usuario)}</td><td>${tag(l.sucesso)}</td><td>${esc(l.motivo || '—')}${l.origem !== 'api' ? ` <span class="tag mu">${esc(ORIGEM[l.origem] || l.origem)}</span>` : ''}</td><td class="mono nw">${esc(l.ip)}</td></tr>`).join('')
+			: '<tr><td colspan="6" class="empty">Nenhum registro no período.</td></tr>';
+		const ini = r.total ? (r.pagina - 1) * r.por_pagina + 1 : 0;
+		$('#lpinfo').textContent = `${nf(ini)}–${nf(Math.min(r.total, r.pagina * r.por_pagina))} de ${nf(r.total)}`;
+		$('#lprev').disabled = r.pagina <= 1; $('#lnext').disabled = r.pagina * r.por_pagina >= r.total;
+	} catch (e) { falha(e); }
+}
+$('#lres').addEventListener('change', () => { lf.res = $('#lres').value; lf.pag = 1; rLogs(); });
+$('#lper').addEventListener('change', () => { lf.dias = $('#lper').value; lf.pag = 1; rLogs(); });
+let lt; $('#lbusca').addEventListener('input', () => { clearTimeout(lt); lt = setTimeout(() => { lf.busca = $('#lbusca').value.trim(); lf.pag = 1; rLogs(); }, 300); });
+$('#lprev').addEventListener('click', () => { lf.pag--; rLogs(); });
+$('#lnext').addEventListener('click', () => { lf.pag++; rLogs(); });
+$('#csv').addEventListener('click', () => { location.href = API + 'admin/logs.csv?' + lquery(); });
+
+/* ---------- testar ---------- */
+const LOGIN_URL = API + 'login';
+let lang = 'php';
+const SNIP = {
+	php: () => `<?php\n// config.php fora da pasta pública: define('AUT2X_KEY', 'a2x_...');\n$ch = curl_init('${LOGIN_URL}');\ncurl_setopt_array($ch, [\n  CURLOPT_POST => true,\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_TIMEOUT => 10,\n  CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Aut2x-Key: ' . AUT2X_KEY],\n  CURLOPT_POSTFIELDS => json_encode(['usuario' => $usuario, 'senha' => $senha]),\n]);\n$resp = json_decode(curl_exec($ch), true);\nif (!empty($resp['ok'])) {\n  // login aprovado\n}`,
+	js: () => `// Node 18+ (no servidor). A chave vem de process.env.AUT2X_KEY\nconst r = await fetch('${LOGIN_URL}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json', 'X-Aut2x-Key': process.env.AUT2X_KEY },\n  body: JSON.stringify({ usuario, senha }),\n});\nconst { ok } = await r.json();\nif (ok) {\n  // login aprovado\n}`,
+	py: () => `# pip install requests · a chave vem de os.environ["AUT2X_KEY"]\nimport os, requests\nr = requests.post(\n    "${LOGIN_URL}",\n    json={"usuario": usuario, "senha": senha},\n    headers={"X-Aut2x-Key": os.environ["AUT2X_KEY"]},\n    timeout=10,\n)\nif r.json().get("ok"):\n    pass  # login aprovado`,
+	sh: () => `curl -X POST '${LOGIN_URL}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Aut2x-Key: a2x_...' \\\n  -d '{"usuario":"maria.souza","senha":"..."}'`
+};
+function rTest() {
+	const cur = $('#tapp').value;
+	$('#tapp').innerHTML = apps.map(a => `<option value="${esc(a.slug)}" ${a.slug === cur ? 'selected' : ''}>${esc(a.nome)}${!a.ativa ? ' (desativada)' : !a.tem_chave ? ' (chave revogada)' : ''}</option>`).join('');
+	$('#snip').textContent = SNIP[lang]();
+}
+$('#stabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lang = b.dataset.l; document.querySelectorAll('#stabs button').forEach(x => x.classList.toggle('on', x === b)); $('#snip').textContent = SNIP[lang](); });
+$('#cpsn').addEventListener('click', () => copy($('#snip').textContent));
+$('#ftest').addEventListener('submit', async e => {
+	e.preventDefault();
+	if (!$('#tapp').value) { toast('Cadastre uma aplicação primeiro'); return; }
+	try {
+		const t0 = performance.now(), r = await api('POST', 'admin/testar', { aplicacao: $('#tapp').value, usuario: $('#tuser').value, senha: $('#tpass').value }), ms = Math.round(performance.now() - t0);
+		$('#tres').innerHTML = `<div class="resp">${r.status === 200 ? '<span class="tag ok">' : '<span class="tag no">'}HTTP ${r.status}</span><span class="hint">${ms} ms</span>${r.motivo_no_log ? `<span class="hint">Motivo registrado no log: <b>${esc(r.motivo_no_log)}</b></span>` : ''}</div><pre>${esc(JSON.stringify(r.resposta, null, 2))}</pre><p class="hint">A aplicação recebe só o corpo acima. O motivo real da falha fica apenas no log.</p>`;
+	} catch (err) { falha(err); }
+});
+
+/* ---------- configurações ---------- */
+async function rConfig() {
+	$('#cbase').textContent = API + 'admin/…';
+	try {
+		const [k, c] = await Promise.all([api('GET', 'admin/chave-admin'), api('GET', 'admin/config')]);
+		akRender(k);
+		$('#clim').value = c.limite_tentativas; $('#cret').value = c.retencao_dias; $('#cip').value = c.cabecalho_ip;
+	} catch (e) { falha(e); }
+}
+function akRender(k) {
+	$('#akbox').innerHTML = `<div class="key"><code>${k.ativa ? 'a2xadm_••••••••••••' + esc(k.fim) : 'Nenhuma chave: API de admin desligada'}</code>${k.ativa ? '<span class="tag ok">Ativa</span>' : '<span class="tag mu">Desligada</span>'}</div>${k.ativa ? `<p class="hint" style="margin:0 0 12px">Gerada em ${fDT(k.criada_em)}.</p>` : ''}<div class="acts"><button class="btn pri" id="akn">${k.ativa ? 'Gerar nova chave' : 'Gerar chave de admin'}</button>${k.ativa ? '<button class="btn dan" id="akr">Revogar</button>' : ''}</div>`;
+	$('#akn').addEventListener('click', () => {
+		const gera = async () => { const r = await api('POST', 'admin/chave-admin'); akRender(r); mostrarChave('Chave de admin gerada', 'Guarde como uma senha. Para o Claude gerir usuários pelo chat, salve-a como segredo AUT2X_ADMIN_KEY no ambiente dele.', r.chave); };
+		k.ativa ? confirmar('Gerar nova chave de admin?', 'A chave atual deixa de funcionar na hora.', 'Gerar nova chave', false, gera) : gera().catch(falha);
+	});
+	if (k.ativa) $('#akr').addEventListener('click', () => confirmar('Revogar a chave de admin?', 'A API de administração fica desligada até que uma nova chave seja gerada. O painel continua funcionando.', 'Revogar', true, async () => { akRender(await api('DELETE', 'admin/chave-admin')); toast('Chave revogada'); }));
+}
+$('#fcfg').addEventListener('submit', async e => {
+	e.preventDefault();
+	try { await api('POST', 'admin/config', { limite_tentativas: +$('#clim').value, retencao_dias: +$('#cret').value, cabecalho_ip: $('#cip').value }); toast('Configurações salvas'); } catch (err) { falha(err); }
+});
+$('#fsenha').addEventListener('submit', async e => {
+	e.preventDefault(); $('#serr').textContent = '';
+	try { await api('POST', 'painel/senha', { atual: $('#sa').value, nova: $('#sn').value }); $('#sa').value = $('#sn').value = ''; toast('Senha alterada'); } catch (err) { $('#serr').textContent = err.message; }
+});
+
+iniciar();
+})();

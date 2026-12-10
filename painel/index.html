@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Aut2x painel</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="app.css?v=2.0.1">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="lg" viewBox="0 0 64 64">
+   <rect width="64" height="64" rx="15" fill="#111827"/>
+   <rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="1.5"/>
+   <path d="M17 46 29.2 16.5h5.6L47 46" fill="none" stroke="#F59E0B" stroke-width="6.2" stroke-linejoin="round" stroke-linecap="round"/>
+   <path d="M23.4 36.2h17.2" stroke="#F59E0B" stroke-width="5.4" stroke-linecap="round"/>
+   <text x="44.5" y="20.5" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="11.5" fill="#ffffff" letter-spacing="-.3">2x</text>
+   <rect x="17" y="51.5" width="13" height="3.6" rx="1.8" fill="#F59E0B"/>
+  </symbol>
+ </defs>
+</svg>
+
+<section id="v-login" class="view">
+ <div class="lg-art">
+  <div class="wm"><svg><use href="#lg"/></svg><span>Aut<sup>2x</sup></span></div>
+  <svg class="big" viewBox="0 0 64 64" role="img" aria-label="Logo Aut2x"><use href="#lg"/></svg>
+  <div>
+   <h1 style="color:#fff;font-size:clamp(28px,3.6vw,44px)">Autenticação própria para as suas aplicações.</h1>
+   <p>Um só lugar para cadastrar usuários, emitir chaves de API e acompanhar cada tentativa de login das suas aplicações.</p>
+  </div>
+ </div>
+ <div class="lg-form">
+  <form id="flogin" novalidate>
+   <h2 style="font-size:26px;margin:6px 0 4px">Entrar no painel</h2>
+   <p class="hint" style="margin:0 0 22px">Acesso restrito ao administrador.</p>
+   <div class="field"><label for="lu">Usuário</label><input id="lu" autocomplete="username" required></div>
+   <div class="field"><label for="lp">Senha</label><input id="lp" type="password" autocomplete="current-password" required></div>
+   <div class="errtxt" id="lerr" role="alert"></div>
+   <button class="btn pri" style="width:100%;justify-content:center;min-height:46px">Entrar</button>
+  </form>
+  <form id="finst" class="inst" novalidate hidden>
+   <span class="demo">Primeiro acesso</span>
+   <h2 style="font-size:26px;margin:6px 0 4px">Criar o administrador</h2>
+   <p class="hint" style="margin:0 0 22px">Informe o código de instalação definido no <code>config.php</code> e escolha o usuário e a senha do painel.</p>
+   <div class="field"><label for="ic">Código de instalação</label><input id="ic" type="password" autocomplete="off" required></div>
+   <div class="field"><label for="iu">Usuário do administrador</label><input id="iu" autocomplete="username" required placeholder="ex.: roberto"></div>
+   <div class="field"><label for="ip">Senha (mínimo de 10 caracteres)</label><input id="ip" type="password" autocomplete="new-password" minlength="10" required></div>
+   <div class="errtxt" id="ierr" role="alert"></div>
+   <button class="btn pri" style="width:100%;justify-content:center;min-height:46px">Criar e entrar</button>
+  </form>
+ </div>
+</section>
+
+<div id="app" style="display:none">
+ <aside class="side">
+  <div class="wm"><svg><use href="#lg"/></svg><span class="t">Aut<sup>2x</sup></span></div>
+  <nav id="nav">
+   <a href="#painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Painel</a>
+   <a href="#aplicacoes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></svg>Aplicações</a>
+   <a href="#usuarios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6m1-10a3 3 0 1 0 0-6m5 16c0-3-2-5-4-5.5"/></svg>Usuários</a>
+   <a href="#logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Logs</a>
+   <a href="#testar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg>Testar API</a>
+   <a href="#config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Configurações</a>
+  </nav>
+  <div class="who"><div><b id="quem">admin</b>Administrador</div><button id="sair">Sair</button></div>
+ </aside>
+ <main>
+  <section id="v-painel" class="view">
+   <div class="head"><div><h1>Painel</h1><p>Resumo das tentativas de login dos últimos 7 dias.</p></div><a class="btn pri" href="#testar">Testar a API</a></div>
+   <div class="grid kpis" id="kpis"></div>
+   <div class="grid two">
+    <div class="card"><div class="row"><h2>Tentativas por dia</h2><div class="leg"><span style="--c:var(--ink)">Sucesso</span><span style="--c:var(--amb)">Falha</span></div></div><div class="chart" id="chart"></div><div class="xl" id="xl"></div></div>
+    <div class="card"><div class="row"><h2>Por aplicação</h2><a class="hint" href="#logs">ver logs</a></div><div class="list" id="byapp"></div></div>
+   </div>
+   <div class="card" style="margin-top:16px"><div class="row"><h2>Falhas recentes</h2><a class="hint" href="#logs" data-falhas>ver todas</a></div><div class="tw" style="margin-top:12px;border:0"><table class="stack"><thead><tr><th>Quando</th><th>Aplicação</th><th>Usuário</th><th>Motivo</th><th>IP</th></tr></thead><tbody id="rfail"></tbody></table></div></div>
+  </section>
+
+  <section id="v-aplicacoes" class="view">
+   <div class="head"><div><h1>Aplicações</h1><p>Cada aplicação tem sua própria chave de API. Ela é enviada no cabeçalho <code>X-Aut2x-Key</code> e só é exibida uma vez, ao ser gerada.</p></div><button class="btn pri" id="novaApp">Nova aplicação</button></div>
+   <div class="grid apps" id="apps"></div>
+  </section>
+
+  <section id="v-usuarios" class="view">
+   <div class="head"><div><h1>Usuários</h1><p>O nome de usuário é único dentro de cada aplicação. O mesmo nome pode existir em aplicações diferentes, com senhas independentes.</p></div><button class="btn pri" id="novoUser">Novo usuário</button></div>
+   <div class="chips" id="uchips"></div>
+   <div class="bar2"><div class="field"><label for="ubusca">Buscar</label><input id="ubusca" placeholder="Nome de usuário"></div><div class="field" style="flex:0 1 200px"><label for="ust">Situação</label><select id="ust"><option value="">Todos</option><option value="1">Ativos</option><option value="0">Inativos</option></select></div></div>
+   <div class="tw"><table class="stack"><thead><tr><th>Usuário</th><th>Aplicação</th><th>Situação</th><th>Criado em</th><th>Último acesso</th><th></th></tr></thead><tbody id="utb"></tbody></table></div>
+   <div class="pg"><span id="upinfo"></span><div class="acts"><button class="btn sm" id="uprev">Anterior</button><button class="btn sm" id="unext">Próxima</button></div></div>
+  </section>
+
+  <section id="v-logs" class="view">
+   <div class="head"><div><h1 id="ltit">Logs de autenticação</h1><p id="lsub"></p></div><button class="btn" id="csv">Baixar CSV</button></div>
+   <div class="chips" id="lchips"></div>
+   <div class="bar2">
+    <div class="field" style="flex:0 1 180px"><label for="lres">Resultado</label><select id="lres"><option value="">Todos</option><option value="1">Sucesso</option><option value="0">Falha</option></select></div>
+    <div class="field" style="flex:0 1 200px"><label for="lper">Período</label><select id="lper"><option value="1">Últimas 24 horas</option><option value="7" selected>Últimos 7 dias</option><option value="14">Últimos 14 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option></select></div>
+    <div class="field"><label for="lbusca">Usuário ou IP</label><input id="lbusca" placeholder="ex.: maria.souza ou 189.6"></div>
+   </div>
+   <div class="grid kpis" id="lkpis" style="margin-bottom:16px"></div>
+   <div class="tw"><table class="stack"><thead><tr><th>Data e hora</th><th>Aplicação</th><th>Usuário</th><th>Resultado</th><th>Motivo</th><th>IP</th></tr></thead><tbody id="ltb"></tbody></table></div>
+   <div class="pg"><span id="lpinfo"></span><div class="acts"><button class="btn sm" id="lprev">Anterior</button><button class="btn sm" id="lnext">Próxima</button></div></div>
+  </section>
+
+  <section id="v-testar" class="view">
+   <div class="head"><div><h1>Testar API</h1><p>Simule a chamada que suas aplicações farão, com os usuários cadastrados. O teste aparece nos logs marcado como "teste no painel". A chave não é enviada: o painel usa a aplicação escolhida.</p></div></div>
+   <div class="grid testg">
+    <form class="card" id="ftest" novalidate>
+     <div class="field"><label for="tapp">Aplicação</label><select id="tapp"></select></div>
+     <div class="field"><label for="tuser">Usuário</label><input id="tuser" autocomplete="off"></div>
+     <div class="field"><label for="tpass">Senha</label><input id="tpass" type="password" autocomplete="off"></div>
+     <button class="btn pri" style="width:100%;justify-content:center">Enviar requisição</button>
+    </form>
+    <div class="card">
+     <h2>Resposta</h2>
+     <div id="tres" style="margin-top:12px"><p class="hint">Envie a requisição para ver a resposta.</p></div>
+    </div>
+   </div>
+   <div class="card" style="margin-top:16px">
+    <div class="row"><h2>Como chamar a partir da sua aplicação</h2><button class="btn sm" id="cpsn">Copiar</button></div>
+    <p class="hint" style="margin:6px 0 0">Guarde a chave no servidor (arquivo de configuração ou variável de ambiente). Em apps só de navegador, chame o seu próprio back-end, que chama o Aut2x.</p>
+    <div class="tabs" id="stabs"><button data-l="php" class="on">PHP</button><button data-l="js">JavaScript (Node)</button><button data-l="py">Python</button><button data-l="sh">curl</button></div>
+    <pre id="snip"></pre>
+    <table class="codes" style="margin-top:14px"><thead><tr><th>Situação</th><th>Status</th><th>Corpo</th></tr></thead><tbody>
+     <tr><td>Credenciais corretas</td><td>200</td><td><code>{"ok":true,"usuario":"…","aplicacao":"…","em":"…"}</code></td></tr>
+     <tr><td>Chave ausente, inválida ou revogada, ou aplicação desativada</td><td>403</td><td><code>{"ok":false,"erro":"chave_invalida"}</code></td></tr>
+     <tr><td>Usuário ou senha incorretos, usuário inativo</td><td>401</td><td><code>{"ok":false,"erro":"credenciais_invalidas"}</code></td></tr>
+     <tr><td>Muitas falhas seguidas do mesmo usuário (15 min)</td><td>429</td><td><code>{"ok":false,"erro":"muitas_tentativas"}</code></td></tr>
+    </tbody></table>
+   </div>
+  </section>
+
+  <section id="v-config" class="view">
+   <div class="head"><div><h1>Configurações</h1><p>Chave da API de administração, proteção contra força bruta, retenção dos logs e sua senha.</p></div></div>
+   <div class="grid two" style="margin-top:0">
+    <div class="card">
+     <h2>Chave de admin</h2>
+     <p class="hint">Permite gerir aplicações e usuários pela API <code id="cbase"></code>, enviada no cabeçalho <code>X-Aut2x-Admin-Key</code>. Quem tem esta chave controla todos os usuários: guarde-a como uma senha.</p>
+     <div id="akbox"></div>
+    </div>
+    <form class="card" id="fcfg" novalidate>
+     <h2>Proteção e logs</h2>
+     <div class="field" style="margin-top:14px"><label for="clim">Falhas seguidas que bloqueiam um usuário por 15 minutos</label><input id="clim" type="number" min="0" max="1000"><span class="hint">Conta por usuário e aplicação, não por IP, porque as chamadas chegam do servidor da aplicação. Use 0 para desligar.</span></div>
+     <div class="field"><label for="cret">Guardar logs por (dias)</label><input id="cret" type="number" min="0" max="3650"><span class="hint">Registros mais antigos são apagados uma vez por dia. Use 0 para guardar tudo.</span></div>
+     <div class="field"><label for="cip">Cabeçalho com o IP real (opcional)</label><input id="cip" placeholder="ex.: CF-Connecting-IP"><span class="hint">Só preencha se o site estiver atrás de um proxy ou CDN, como o Cloudflare.</span></div>
+     <button class="btn pri">Salvar</button>
+    </form>
+   </div>
+   <form class="card" id="fsenha" novalidate style="margin-top:16px;max-width:520px">
+    <h2>Trocar minha senha</h2>
+    <div class="field" style="margin-top:14px"><label for="sa">Senha atual</label><input id="sa" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="sn">Nova senha (mínimo de 10 caracteres)</label><input id="sn" type="password" autocomplete="new-password" minlength="10"></div>
+    <div class="errtxt" id="serr" role="alert"></div>
+    <button class="btn pri">Trocar senha</button>
+   </form>
+  </section>
+ </main>
+</div>
+
+<div id="ov"><div id="mb" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<script src="app.js?v=2.0.1"></script>
+</body>
+</html>
