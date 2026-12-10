@@ -33,6 +33,13 @@ label{display:block;font-size:13px;font-weight:600;margin:0 0 6px;color:var(--mu
 .lg-art{background:var(--g9);color:#fff;padding:clamp(28px,5vw,72px);display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
 .lg-art svg.big{width:min(300px,60%);height:auto;margin:auto 0}
 .lg-art p{color:#cbd5e1;max-width:30em}
+.lg-art p.cred{max-width:none;display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:28px 0 0;padding:10px 16px 10px 14px;border-left:3px solid var(--amb);background:rgba(245,158,11,.08);border-radius:0 10px 10px 0;color:#e5e7eb;font-size:14px}
+.cred span{color:#9ca3af;font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.cred b{font-family:"Space Grotesk",Inter,sans-serif;font-size:17px;color:#fff;letter-spacing:-.01em}
+.cred i{font-style:normal;color:var(--amb);font-weight:600}
+.cred-s{margin:auto 0 -10px;padding:0 12px;font-size:12px;line-height:1.5;color:#6b7280}
+.cred-s b{display:block;color:#d1d5db;font-weight:600}
+.cred-s+.who{margin-top:0}
 .lg-form{display:flex;align-items:center;justify-content:center;padding:32px max(5vw,16px)}
 .lg-form form{width:100%;max-width:380px}
 .wm{display:flex;align-items:center;gap:12px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:22px;letter-spacing:-.02em}
@@ -126,7 +133,7 @@ pre .k{color:#fbbf24}pre .s2{color:#86efac}pre .c{color:#7c8799}
 .empty{padding:28px;text-align:center;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:1000px){.two,.testg{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:820px){#app{grid-template-columns:minmax(0,1fr)}.side{position:sticky;height:auto;flex-direction:row;align-items:center;padding:10px 12px;gap:10px;z-index:5}.side .wm span.t{display:none}nav{flex-direction:row;overflow-x:auto;flex:1;gap:4px}nav a{padding:8px 10px;white-space:nowrap;font-size:14px}nav a svg{display:none}.who{display:none}#v-login{grid-template-columns:minmax(0,1fr)}.lg-art{padding:28px 20px}.lg-art svg.big{width:120px;margin:16px 0}}
+@media(max-width:820px){#app{grid-template-columns:minmax(0,1fr)}.side{position:sticky;height:auto;flex-direction:row;align-items:center;padding:10px 12px;gap:10px;z-index:5}.side .wm span.t{display:none}nav{flex-direction:row;overflow-x:auto;flex:1;gap:4px}nav a{padding:8px 10px;white-space:nowrap;font-size:14px}nav a svg{display:none}.who,.cred-s{display:none}#v-login{grid-template-columns:minmax(0,1fr)}.lg-art{padding:28px 20px}.lg-art svg.big{width:120px;margin:16px 0}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 14px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:12px}.chart,.xl{gap:3px}.stats b{font-size:17px}}
 /* Aut2x · complementos do painel real */
 code,pre,.mono,input.mono{font-variant-ligatures:none}
