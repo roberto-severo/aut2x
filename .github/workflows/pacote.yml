@@ -5,7 +5,7 @@ name: Empacotar Aut2x
 on:
   push:
     branches: [main]
-    paths: ['aut2x-privado/**', 'public/**', 'db/**', 'scripts/empacotar.sh', '.github/workflows/pacote.yml']
+    paths: ['aut2x-privado/**', 'public/**', 'scripts/empacotar.sh', '.github/workflows/pacote.yml']
   workflow_dispatch:
 
 permissions:

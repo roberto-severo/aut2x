@@ -62,6 +62,30 @@ class Aut2x_Api {
 		$caminho = '/' . trim( (string) $caminho, '/' );
 
 		try {
+			try {
+				self::despachar( $metodo, $caminho );
+			} catch ( PDOException $e ) {
+				// 1146 = tabela não existe: banco recém-criado. Cria as tabelas e tenta de novo uma vez.
+				if ( ! isset( $e->errorInfo[1] ) || 1146 !== (int) $e->errorInfo[1] ) {
+					throw $e;
+				}
+				Aut2x_Db::instalar_schema();
+				self::despachar( $metodo, $caminho );
+			}
+		} catch ( Aut2x_Erro $e ) {
+			self::json( array( 'ok' => false, 'erro' => $e->codigo, 'mensagem' => $e->getMessage() ), $e->status );
+		} catch ( Throwable $e ) {
+			error_log( 'Aut2x: ' . $e->getMessage() . ' em ' . $e->getFile() . ':' . $e->getLine() );
+			$corpo = array( 'ok' => false, 'erro' => 'erro_interno', 'mensagem' => 'Erro interno no Aut2x.' );
+			if ( aut2x_config( 'depurar', false ) ) {
+				$corpo['detalhe'] = $e->getMessage();
+			}
+			self::json( $corpo, 500 );
+		}
+	}
+
+	private static function despachar( $metodo, $caminho ) {
+		{
 			$achou_caminho = false;
 			foreach ( self::rotas() as $r ) {
 				if ( ! preg_match( $r[1], $caminho, $m ) ) {
@@ -84,15 +108,6 @@ class Aut2x_Api {
 				throw new Aut2x_Erro( 'metodo_nao_permitido', 'Método não permitido para este endereço.', 405 );
 			}
 			throw new Aut2x_Erro( 'nao_encontrado', 'Endereço não encontrado.', 404 );
-		} catch ( Aut2x_Erro $e ) {
-			self::json( array( 'ok' => false, 'erro' => $e->codigo, 'mensagem' => $e->getMessage() ), $e->status );
-		} catch ( Throwable $e ) {
-			error_log( 'Aut2x: ' . $e->getMessage() . ' em ' . $e->getFile() . ':' . $e->getLine() );
-			$corpo = array( 'ok' => false, 'erro' => 'erro_interno', 'mensagem' => 'Erro interno no Aut2x.' );
-			if ( aut2x_config( 'depurar', false ) ) {
-				$corpo['detalhe'] = $e->getMessage();
-			}
-			self::json( $corpo, 500 );
 		}
 	}
 
@@ -185,7 +200,9 @@ class Aut2x_Api {
 	/* --------------------------------------------------------------- público */
 
 	public static function status() {
-		return array( 200, array( 'ok' => true, 'servico' => 'Aut2x', 'versao' => AUT2X_VERSAO ) );
+		// Consulta o banco: confirma a conexão e, num banco vazio, dispara a criação das tabelas.
+		$schema = Aut2x_Db::valor( "SELECT valor FROM a2x_opcoes WHERE nome = 'versao_schema'" );
+		return array( 200, array( 'ok' => true, 'servico' => 'Aut2x', 'versao' => AUT2X_VERSAO, 'banco' => 'ok', 'schema' => $schema ) );
 	}
 
 	public static function login() {
