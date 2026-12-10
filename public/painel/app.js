@@ -3,7 +3,8 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const API = new URL('../v1/', location.href).href;
+// window.AUT2X_API só é definido pela prévia (prototype/), que simula a API no navegador.
+const API = window.AUT2X_API || new URL('../v1/', location.href).href;
 const nf = n => Number(n || 0).toLocaleString('pt-BR');
 const f2 = n => String(n).padStart(2, '0');
 const fD = iso => { if (!iso) return '—'; const d = new Date(iso); return f2(d.getDate()) + '/' + f2(d.getMonth() + 1) + '/' + d.getFullYear(); };
@@ -245,7 +246,7 @@ $('#lper').addEventListener('change', () => { lf.dias = $('#lper').value; lf.pag
 let lt; $('#lbusca').addEventListener('input', () => { clearTimeout(lt); lt = setTimeout(() => { lf.busca = $('#lbusca').value.trim(); lf.pag = 1; rLogs(); }, 300); });
 $('#lprev').addEventListener('click', () => { lf.pag--; rLogs(); });
 $('#lnext').addEventListener('click', () => { lf.pag++; rLogs(); });
-$('#csv').addEventListener('click', () => { location.href = API + 'admin/logs.csv?' + lquery(); });
+$('#csv').addEventListener('click', () => { const u = API + 'admin/logs.csv?' + lquery(); window.AUT2X_BAIXAR ? window.AUT2X_BAIXAR(u) : (location.href = u); });
 
 /* ---------- testar ---------- */
 const LOGIN_URL = API + 'login';
