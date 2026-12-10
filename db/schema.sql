@@ -1,0 +1,80 @@
+-- Aut2x · modelo do banco (MySQL 5.7+ / MariaDB 10.3+)
+-- Importe este arquivo no phpMyAdmin, com o banco do Aut2x selecionado (aba "Importar").
+-- Todas as datas são gravadas em UTC.
+
+SET NAMES utf8mb4;
+
+-- Aplicações clientes (Interpres, AssessPro...). Cada uma tem uma chave de API,
+-- guardada só como hash SHA-256.
+CREATE TABLE IF NOT EXISTS a2x_apps (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  slug            VARCHAR(60)  NOT NULL,
+  nome            VARCHAR(100) NOT NULL,
+  descricao       VARCHAR(255) NOT NULL DEFAULT '',
+  cor             CHAR(7)      NOT NULL DEFAULT '#0f766e',
+  chave_hash      CHAR(64)     NULL DEFAULT NULL,
+  chave_fim       VARCHAR(8)   NOT NULL DEFAULT '',
+  chave_criada_em DATETIME     NULL DEFAULT NULL,
+  ativa           TINYINT(1)   NOT NULL DEFAULT 1,
+  criada_em       DATETIME     NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_slug (slug),
+  KEY ix_chave_hash (chave_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Usuários finais, únicos por aplicação. Senha com password_hash (bcrypt).
+CREATE TABLE IF NOT EXISTS a2x_usuarios (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  app_id        BIGINT UNSIGNED NOT NULL,
+  usuario       VARCHAR(60)  NOT NULL,
+  senha_hash    VARCHAR(255) NOT NULL,
+  ativo         TINYINT(1)   NOT NULL DEFAULT 1,
+  criado_em     DATETIME     NOT NULL,
+  atualizado_em DATETIME     NOT NULL,
+  ultimo_acesso DATETIME     NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_app_usuario (app_id, usuario),
+  CONSTRAINT fk_usuarios_app FOREIGN KEY (app_id) REFERENCES a2x_apps (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Registro de cada tentativa de login (API, teste no painel, API de admin e login do painel).
+-- origem: api | teste | admin | painel
+CREATE TABLE IF NOT EXISTS a2x_logs (
+  id        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  criado_em DATETIME        NOT NULL,
+  app_id    BIGINT UNSIGNED NULL DEFAULT NULL,
+  usuario   VARCHAR(60)     NOT NULL DEFAULT '',
+  sucesso   TINYINT(1)      NOT NULL DEFAULT 0,
+  motivo    VARCHAR(80)     NOT NULL DEFAULT '',
+  ip        VARCHAR(45)     NOT NULL DEFAULT '',
+  origem    VARCHAR(10)     NOT NULL DEFAULT 'api',
+  PRIMARY KEY (id),
+  KEY ix_criado_em (criado_em),
+  KEY ix_app_criado (app_id, criado_em),
+  KEY ix_app_usuario (app_id, usuario, criado_em),
+  KEY ix_ip_criado (ip, criado_em)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Administradores do painel. O primeiro é criado pela tela de instalação do painel.
+CREATE TABLE IF NOT EXISTS a2x_admins (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  usuario       VARCHAR(60)  NOT NULL,
+  senha_hash    VARCHAR(255) NOT NULL,
+  criado_em     DATETIME     NOT NULL,
+  ultimo_acesso DATETIME     NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_usuario (usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Configurações editáveis pelo painel (limite de tentativas, retenção de logs, hash da chave de admin...).
+CREATE TABLE IF NOT EXISTS a2x_opcoes (
+  nome  VARCHAR(60) NOT NULL,
+  valor TEXT        NOT NULL,
+  PRIMARY KEY (nome)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO a2x_opcoes (nome, valor) VALUES
+  ('versao_schema', '1'),
+  ('limite_tentativas', '10'),
+  ('retencao_dias', '180'),
+  ('cabecalho_ip', '');

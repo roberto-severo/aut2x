@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aut2x · autenticação própria para as suas aplicações</title>
-<meta name="description" content="Aut2x: serviço de autenticação próprio, em WordPress, para aplicações em PHP, JavaScript e Python. Vitrine, documentação da API e demonstração com dados fictícios.">
+<meta name="description" content="Aut2x: serviço de autenticação próprio, em PHP, para aplicações em PHP, JavaScript e Python. Vitrine, documentação da API e demonstração com dados fictícios.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23111827'/%3E%3Cpath d='M17 46 29.2 16.5h5.6L47 46' fill='none' stroke='%23F59E0B' stroke-width='6.2' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M23.4 36.2h17.2' stroke='%23F59E0B' stroke-width='5.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -57,7 +57,7 @@ footer{padding:36px 0 48px;color:var(--mut);font-size:14px}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="lg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#111827"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="1.5"/><path d="M17 46 29.2 16.5h5.6L47 46" fill="none" stroke="#F59E0B" stroke-width="6.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M23.4 36.2h17.2" stroke="#F59E0B" stroke-width="5.4" stroke-linecap="round"/><text x="44.5" y="20.5" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="11.5" fill="#ffffff" letter-spacing="-.3">2x</text><rect x="17" y="51.5" width="13" height="3.6" rx="1.8" fill="#F59E0B"/></symbol></defs></svg>
 
-<div class="aviso">Página de demonstração. Os dados exibidos aqui são fictícios. O Aut2x de verdade é um plugin WordPress, disponível no <a href="https://github.com/roberto-severo/aut2x">repositório</a>.</div>
+<div class="aviso">Página de demonstração. Os dados exibidos aqui são fictícios. O Aut2x de verdade é uma aplicação PHP própria, disponível no <a href="https://github.com/roberto-severo/aut2x">repositório</a>.</div>
 
 <header>
  <div class="wrap">
@@ -68,7 +68,7 @@ footer{padding:36px 0 48px;color:var(--mut);font-size:14px}
   <div class="hero">
    <div>
     <h1>Autenticação própria para as suas aplicações.</h1>
-    <p>O Aut2x faz o papel do Firebase Authentication, mas roda na sua própria hospedagem WordPress. Cada aplicação tem a sua chave, os seus usuários e os seus logs, e consulta uma API REST simples que responde ok ou não ok.</p>
+    <p>O Aut2x faz o papel do Firebase Authentication, mas roda na sua própria hospedagem (PHP e MySQL). Cada aplicação tem a sua chave, os seus usuários e os seus logs, e consulta uma API REST simples que responde ok ou não ok.</p>
     <div class="acts"><a class="btn pri" href="prototype/">Abrir a demonstração do painel</a><a class="btn" href="#api">Ver a API</a></div>
    </div>
    <svg class="big" viewBox="0 0 64 64" role="img" aria-label="Logo Aut2x"><use href="#lg"/></svg>
@@ -91,7 +91,7 @@ footer{padding:36px 0 48px;color:var(--mut);font-size:14px}
  <section id="api"><div class="wrap">
   <h2>API de autenticação <span class="tag">v1</span></h2>
   <p class="lead">Um único endpoint. A aplicação envia usuário e senha e recebe ok ou não ok. O formato ainda pode mudar até a primeira versão.</p>
-  <pre><span class="k">POST</span> /wp-json/aut2x/v1/login
+  <pre><span class="k">POST</span> /v1/login
 X-Aut2x-Key: a2x_<span class="c">&lt;40 caracteres hexadecimais&gt;</span>
 Content-Type: application/json
 
@@ -112,7 +112,7 @@ Content-Type: application/json
    <button role="tab" aria-selected="false" data-t="py">Python</button>
   </div>
   <pre data-c="php"><span class="c">// Endereço e chave são exemplos: use os da sua instalação.</span>
-$ch = curl_init('https://seu-site.com.br/wp-json/aut2x/v1/login');
+$ch = curl_init('https://auth.seu-site.com.br/v1/login');
 curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
@@ -122,7 +122,7 @@ curl_setopt_array($ch, [
 $resp = json_decode(curl_exec($ch), true);
 $ok = !empty($resp['ok']);</pre>
   <pre data-c="js" hidden><span class="c">// Chame a partir do servidor (Node), nunca do navegador: a chave não pode ir para o cliente.</span>
-const r = await fetch('https://seu-site.com.br/wp-json/aut2x/v1/login', {
+const r = await fetch('https://auth.seu-site.com.br/v1/login', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'X-Aut2x-Key': process.env.AUT2X_KEY },
   body: JSON.stringify({ usuario, senha }),
@@ -131,7 +131,7 @@ const { ok } = await r.json();</pre>
   <pre data-c="py" hidden><span class="c"># Endereço e chave são exemplos: use os da sua instalação.</span>
 import os, requests
 r = requests.post(
-    "https://seu-site.com.br/wp-json/aut2x/v1/login",
+    "https://auth.seu-site.com.br/v1/login",
     headers={"X-Aut2x-Key": os.environ["AUT2X_KEY"]},
     json={"usuario": usuario, "senha": senha},
     timeout=10,

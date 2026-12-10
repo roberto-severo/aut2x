@@ -1,0 +1,34 @@
+name: Empacotar Aut2x
+
+# A cada mudança no servidor na main, gera aut2x.zip e o publica na release "vX.Y.Z"
+# (versão lida de AUT2X_VERSAO em aut2x-privado/bootstrap.php).
+on:
+  push:
+    branches: [main]
+    paths: ['aut2x-privado/**', 'public/**', 'db/**', 'scripts/empacotar.sh', '.github/workflows/pacote.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir sintaxe PHP
+        run: find aut2x-privado public -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Gerar zip
+        run: ./scripts/empacotar.sh
+      - name: Publicar na release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao=$(sed -nE "s/.*'AUT2X_VERSAO', '([^']+)'.*/\\1/p" aut2x-privado/bootstrap.php)
+          tag="v$versao"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/aut2x.zip --clobber
+          else
+            gh release create "$tag" dist/aut2x.zip --title "Aut2x $versao" \
+              --notes "Baixe aut2x.zip e siga a seção Instalação no Hostinger do README."
+          fi
