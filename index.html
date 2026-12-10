@@ -57,7 +57,7 @@ footer{padding:36px 0 48px;color:var(--mut);font-size:14px}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="lg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#111827"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="1.5"/><path d="M17 46 29.2 16.5h5.6L47 46" fill="none" stroke="#F59E0B" stroke-width="6.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M23.4 36.2h17.2" stroke="#F59E0B" stroke-width="5.4" stroke-linecap="round"/><text x="44.5" y="20.5" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="11.5" fill="#ffffff" letter-spacing="-.3">2x</text><rect x="17" y="51.5" width="13" height="3.6" rx="1.8" fill="#F59E0B"/></symbol></defs></svg>
 
-<div class="aviso">Página de demonstração. O Aut2x está em desenvolvimento e todos os dados exibidos aqui são fictícios.</div>
+<div class="aviso">Página de demonstração. Os dados exibidos aqui são fictícios. O Aut2x de verdade é um plugin WordPress, disponível no <a href="https://github.com/roberto-severo/aut2x">repositório</a>.</div>
 
 <header>
  <div class="wrap">
@@ -89,7 +89,7 @@ footer{padding:36px 0 48px;color:var(--mut);font-size:14px}
  </div></section>
 
  <section id="api"><div class="wrap">
-  <h2>API de autenticação <span class="tag">proposta</span></h2>
+  <h2>API de autenticação <span class="tag">v1</span></h2>
   <p class="lead">Um único endpoint. A aplicação envia usuário e senha e recebe ok ou não ok. O formato ainda pode mudar até a primeira versão.</p>
   <pre><span class="k">POST</span> /wp-json/aut2x/v1/login
 X-Aut2x-Key: a2x_<span class="c">&lt;40 caracteres hexadecimais&gt;</span>
@@ -99,9 +99,10 @@ Content-Type: application/json
   <table>
    <thead><tr><th>Situação</th><th>Status</th><th>Resposta</th></tr></thead>
    <tbody>
-    <tr><td>Credenciais corretas</td><td><code>200</code></td><td><code>{ "ok": true }</code></td></tr>
+    <tr><td>Credenciais corretas</td><td><code>200</code></td><td><code>{ "ok": true, "usuario": "maria", "aplicacao": "interpres", "em": "…" }</code></td></tr>
     <tr><td>Chave ausente ou inválida</td><td><code>403</code></td><td><code>{ "ok": false, "erro": "chave_invalida" }</code></td></tr>
     <tr><td>Usuário ou senha incorretos</td><td><code>401</code></td><td><code>{ "ok": false, "erro": "credenciais_invalidas" }</code><br><span style="color:var(--mut);font-size:14px">Mensagem genérica de propósito. O motivo real fica só no log.</span></td></tr>
+    <tr><td>Muitas falhas seguidas do mesmo usuário</td><td><code>429</code></td><td><code>{ "ok": false, "erro": "muitas_tentativas" }</code></td></tr>
    </tbody>
   </table>
   <h3 style="font-size:20px;margin-bottom:12px">Exemplos</h3>
