@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const BASE = window.AUT2X_API;
-const VERSAO = window.AUT2X_VERSAO || '2.0.2';
+const VERSAO = window.AUT2X_VERSAO || '2.0.3';
 const DEMO = { admin: 'roberto', senha: 'previa-aut2x', codigo: 'codigo-da-previa', senhaUsuarios: 'aut2x2026' };
 const LIMITE_JANELA = 15 * 60e3;
 
