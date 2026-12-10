@@ -1,62 +1,85 @@
 # Aut2x
 
-Serviço de autenticação próprio, hospedado em WordPress, para as aplicações da Fábrica de Serviços (Interpres, AssessPro e outras). Faz o papel que o Firebase Authentication faria, mas rodando na nossa própria hospedagem.
+Serviço de autenticação próprio para as aplicações da Fábrica de Serviços (Interpres, AssessPro e outras). Faz o papel que o Firebase Authentication faria, mas rodando na nossa própria hospedagem.
 
 As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Python etc.), chamam uma API REST e recebem a resposta "ok" ou "não ok".
 
 **Vitrine e documentação da API:** https://roberto-severo.github.io/aut2x/
 **Demonstração do painel (dados fictícios):** https://roberto-severo.github.io/aut2x/prototype/
 
-![Painel do Aut2x no wp-admin](docs/img/painel.png)
+![Painel do Aut2x](docs/img/painel.png)
 
 ## Onde cada parte roda
 
-- **Hostinger:** o plugin WordPress ([`plugin/aut2x/`](plugin/aut2x/)) com a API, os usuários e os logs.
-- **GitHub Pages:** apenas a vitrine ([`index.html`](index.html)) e a demonstração ([`prototype/`](prototype/)), arquivos estáticos com dados fictícios. O Pages não executa PHP nem banco de dados.
-- **Administração remota:** a API de administração do plugin, protegida por chave de admin, para criar, alterar e desativar usuários sem abrir o painel (inclusive pedindo ao Claude pelo chat).
+- **Hostinger (hospedagem compartilhada):** a aplicação Aut2x, em PHP puro com MySQL/MariaDB. Sem WordPress e sem frameworks. Normalmente num subdomínio, como `auth.seudominio.com.br`.
+- **GitHub Pages:** apenas a vitrine ([`index.html`](index.html)) e a demonstração ([`prototype/`](prototype/)), arquivos estáticos com dados fictícios.
+- **Administração remota:** a API de administração, protegida por chave de admin, para criar, alterar e desativar usuários sem abrir o painel (inclusive pedindo ao Claude pelo chat).
 
 ## Conteúdo do repositório
 
 | Pasta | O que é |
 |---|---|
-| [`plugin/aut2x/`](plugin/aut2x/) | O plugin WordPress de verdade: tabelas próprias, API de login, API de administração e painel no wp-admin. |
-| [`index.html`](index.html) | Vitrine publicada no GitHub Pages. |
-| [`prototype/`](prototype/) | A prévia navegável do painel (HTML estático, dados fictícios). |
-| [`scripts/empacotar-plugin.sh`](scripts/empacotar-plugin.sh) | Gera `dist/aut2x.zip` para instalar pelo wp-admin. |
-| [`.github/workflows/plugin-zip.yml`](.github/workflows/plugin-zip.yml) | A cada mudança no plugin na `main`, publica o `aut2x.zip` na página de [Releases](../../releases). |
+| [`aut2x-privado/`](aut2x-privado/) | Código da API e configuração. Fica **fora** da pasta pública do site. |
+| [`public/`](public/) | O que fica na pasta pública: `index.php` (entrada da API), `.htaccess` e o painel (`painel/`, HTML + JS). |
+| [`db/schema.sql`](db/schema.sql) | Modelo do banco, para importar no phpMyAdmin. |
+| [`scripts/empacotar.sh`](scripts/empacotar.sh) | Gera `dist/aut2x.zip` com tudo o que vai para o Hostinger. |
+| [`.github/workflows/pacote.yml`](.github/workflows/pacote.yml) | A cada mudança na `main`, publica o `aut2x.zip` na página de [Releases](../../releases). |
+| [`index.html`](index.html), [`prototype/`](prototype/) | Vitrine e prévia navegável (GitHub Pages). |
 
 ## Requisitos da v1
 
-- Plugin WordPress, instalado em hospedagem compartilhada Hostinger (PHP 7.4 ou mais novo, MySQL/MariaDB). Nenhuma extensão especial.
+- Hospedagem com PHP 7.4 ou mais novo (extensão `pdo_mysql`, padrão no Hostinger) e MySQL 5.7+ ou MariaDB 10.3+.
 - Interface somente em português.
 - **Somente autenticação.** A aplicação envia usuário e senha e recebe ok ou não ok.
 - Cada aplicação cadastrada tem sua própria **chave de API**, enviada no cabeçalho `X-Aut2x-Key`.
 - Usuários são identificados por nome de usuário e senha, **únicos por aplicação** (o mesmo nome pode existir em aplicações diferentes, com senhas independentes).
-- Só o administrador cadastra e edita aplicações e usuários (pelo wp-admin ou pela API de administração).
+- Só o administrador cadastra e edita aplicações e usuários, pelo painel ou pela API de administração.
 - **Logs** de tentativas de login, com visualização geral e por aplicação.
 - Sem recuperação de senha e sem verificação em duas etapas nesta versão.
 
+## Modelo do banco
+
+O arquivo [`db/schema.sql`](db/schema.sql) cria cinco tabelas (todas com prefixo `a2x_`, datas em UTC):
+
+| Tabela | Conteúdo |
+|---|---|
+| `a2x_apps` | Aplicações: identificador, nome, cor, hash SHA-256 da chave de API, se está ativa. |
+| `a2x_usuarios` | Usuários de cada aplicação: nome (único por aplicação), hash da senha (`password_hash`), situação, último acesso. |
+| `a2x_logs` | Cada tentativa de login: data, aplicação, usuário, sucesso, motivo real, IP e origem (`api`, `teste`, `admin`, `painel`). |
+| `a2x_admins` | Administradores do painel. |
+| `a2x_opcoes` | Configurações (limite de tentativas, retenção de logs, hash da chave de admin). |
+
+O arquivo pode ser importado mais de uma vez sem apagar dados (`CREATE TABLE IF NOT EXISTS`).
+
 ## Instalação no Hostinger
 
-1. **Baixe o zip.** Na página de [Releases](../../releases) do repositório, baixe o `aut2x.zip` da versão mais recente. (Ou gere localmente com `./scripts/empacotar-plugin.sh`.) Não use o botão "Download ZIP" do GitHub: ele traz o repositório inteiro, não só o plugin.
-2. **Envie pelo wp-admin.** No WordPress do domínio que vai hospedar o Aut2x, abra **Plugins › Adicionar novo › Enviar plugin**, escolha o `aut2x.zip`, clique em **Instalar agora** e depois em **Ativar**. As tabelas `wp_aut2x_apps`, `wp_aut2x_usuarios` e `wp_aut2x_logs` são criadas na ativação.
-3. **Links permanentes.** Em **Configurações › Links permanentes**, deixe qualquer opção diferente de "Simples" (por exemplo, "Nome do post") e salve. Assim a API fica em `https://seu-dominio/wp-json/aut2x/v1/...`.
-4. **HTTPS.** Ative o SSL do domínio no hPanel (**Segurança › SSL**). Senhas e chaves nunca devem trafegar sem HTTPS.
-5. **Cache.** Se o site usa o LiteSpeed Cache (padrão na Hostinger), o Aut2x já manda os cabeçalhos para não ser guardado em cache. Por garantia, em **LiteSpeed Cache › Cache › Excluir**, adicione `/wp-json/aut2x/` em "URIs a não armazenar em cache".
-6. **Primeiro uso.** No menu **Aut2x** do wp-admin:
-   - **Aplicações › Nova aplicação:** cadastre cada aplicação (Interpres, AssessPro...). A chave aparece uma única vez: copie e guarde na configuração do servidor da aplicação.
-   - **Usuários › Novo usuário:** crie os usuários de cada aplicação.
-   - **Testar API:** confira se o login funciona antes de integrar.
-   - **Configurações:** gere a chave de admin, se quiser gerir usuários pela API ou pelo chat com o Claude.
+Os nomes abaixo usam `seudominio.com.br` e o subdomínio `auth`. Troque pelos seus.
 
-Para **atualizar** para uma versão nova, envie o zip novo da mesma forma e escolha **Substituir o atual pelo enviado**. Os dados ficam no banco e não são perdidos.
+1. **Subdomínio.** No hPanel, abra **Domínios › Subdomínios** e crie `auth`. O Hostinger cria a pasta `public_html/auth`.
+2. **SSL.** Em **Segurança › SSL**, instale o certificado para `auth.seudominio.com.br`.
+3. **Versão do PHP.** Em **Avançado › Configuração do PHP**, confira que a versão é 7.4 ou mais nova (8.2 recomendada).
+4. **Banco de dados.** Em **Bancos de dados › Gerenciamento**, crie um banco (ex.: `u123456789_aut2x`) com usuário e senha próprios. Anote os três.
+5. **Importar o modelo.** Clique em **Entrar no phpMyAdmin** ao lado do banco criado, abra a aba **Importar**, escolha o `schema.sql` e clique em **Importar**. Devem aparecer as cinco tabelas `a2x_...`.
+6. **Baixar o pacote.** Na página de [Releases](../../releases), baixe o `aut2x.zip` da versão mais recente. Ele traz `aut2x-privado/`, `public/` e `schema.sql`.
+7. **Subir os arquivos.** No **Gerenciador de arquivos**, vá até a pasta do domínio (`domains/seudominio.com.br/`, onde fica a `public_html`), envie o `aut2x.zip` e extraia. Então:
+   - deixe a pasta **`aut2x-privado`** em `domains/seudominio.com.br/aut2x-privado`, **ao lado** da `public_html`, nunca dentro dela;
+   - mova **todo o conteúdo** de `public/` (inclusive o arquivo oculto `.htaccess`) para `public_html/auth/`;
+   - apague o `aut2x.zip`, a pasta `public/` vazia e o `schema.sql`.
 
-Excluir o plugin **não apaga** aplicações, usuários nem logs, a menos que a opção "Apagar ... quando o plugin for excluído" esteja marcada em **Aut2x › Configurações**.
+   O `index.php` procura a `aut2x-privado` subindo até três pastas a partir da pasta pública, então o layout acima funciona sem ajustes.
+8. **Configuração.** Dentro de `aut2x-privado`, copie `config.example.php` para `config.php` e edite: dados do banco (o host é `localhost`) e um `codigo_instalacao` longo e aleatório. Esse arquivo nunca vai para o GitHub.
+9. **Conferir.** Abra `https://auth.seudominio.com.br/v1/status`. A resposta deve ser `{"ok":true,"servico":"Aut2x","versao":"..."}`.
+10. **Primeiro administrador.** Abra `https://auth.seudominio.com.br/painel/`. Na primeira vez aparece **Criar o administrador**: informe o código de instalação do `config.php`, o usuário e uma senha de pelo menos 10 caracteres. Depois disso, essa tela some e o painel pede login.
+11. **Cadastrar.** No painel, crie as aplicações (a chave aparece uma vez: guarde na configuração do servidor de cada aplicação), crie os usuários e confira em **Testar API**.
+
+Opcional: depois de confirmar que o HTTPS funciona, descomente as duas linhas de "Força HTTPS" no `public_html/auth/.htaccess`.
+
+Para **atualizar** para uma versão nova, envie os arquivos novos por cima, sem apagar o `config.php`. Se a versão trouxer mudanças no banco, as notas da release dizem o que importar.
 
 ## API de login (usada pelas aplicações)
 
 ```
-POST /wp-json/aut2x/v1/login
+POST https://auth.seudominio.com.br/v1/login
 X-Aut2x-Key: <chave da aplicação>
 Content-Type: application/json
 
@@ -74,11 +97,11 @@ O corpo também pode ir como formulário (`usuario=...&senha=...`). O nome de us
 
 A resposta 401 é sempre genérica. O motivo real (senha incorreta, usuário inexistente, usuário inativo) fica só no log.
 
-Exemplo em PHP (a tela **Testar API** do painel mostra também JavaScript, Python e curl, já com o endereço do seu site):
+Exemplo em PHP (a tela **Testar API** do painel mostra também JavaScript, Python e curl, já com o endereço certo):
 
 ```php
 // config.php fora da pasta pública: define('AUT2X_KEY', 'a2x_...');
-$ch = curl_init('https://seu-dominio/wp-json/aut2x/v1/login');
+$ch = curl_init('https://auth.seudominio.com.br/v1/login');
 curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
@@ -96,13 +119,13 @@ A chave da aplicação deve ficar **no servidor** (arquivo de configuração for
 
 ## API de administração
 
-Serve para gerir aplicações e usuários sem abrir o wp-admin, inclusive pedindo ao Claude pelo chat. Fica desligada até você gerar a chave em **Aut2x › Configurações › Gerar chave de admin**. A chave (`a2xadm_` + 40 hexadecimais) aparece uma vez; o servidor guarda só o hash. Quem tem essa chave controla todos os usuários: trate-a como uma senha.
+Serve para gerir aplicações e usuários sem abrir o painel, inclusive pedindo ao Claude pelo chat. Fica desligada até você gerar a chave em **Configurações › Gerar chave de admin** no painel. A chave (`a2xadm_` + 40 hexadecimais) aparece uma vez; o servidor guarda só o hash. Quem tem essa chave controla todos os usuários: trate-a como uma senha.
 
-Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://seu-dominio/wp-json/aut2x/v1/admin`. Onde se pede `{app}`, use o identificador (`interpres`) ou o id numérico. Para alterar, aceita `PATCH`, `PUT` ou `POST`.
+Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://auth.seudominio.com.br/v1/admin`. Onde se pede `{app}`, use o identificador (`interpres`) ou o id numérico. Para alterar, aceita `PATCH`, `PUT` ou `POST`.
 
 | Método e caminho | O que faz | Corpo / parâmetros |
 |---|---|---|
-| `GET /aplicacoes` | Lista as aplicações | |
+| `GET /aplicacoes` | Lista as aplicações, com totais de 7 dias | |
 | `POST /aplicacoes` | Cria uma aplicação e devolve a chave (201) | `nome`, opcionais `slug`, `descricao`, `cor` (`#RRGGBB`) |
 | `GET /aplicacoes/{app}` | Mostra uma aplicação | |
 | `PATCH /aplicacoes/{app}` | Altera ou desativa | `nome`, `descricao`, `cor`, `ativa` (true/false) |
@@ -114,12 +137,14 @@ Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://seu-dom
 | `PATCH /usuarios/{id}` | Troca senha, nome ou situação | `senha`, `usuario`, `ativo` |
 | `DELETE /usuarios/{id}` | Exclui o usuário | |
 | `GET /logs` | Consulta os logs | `aplicacao`, `resultado` (1/0), `dias` (padrão 7), `busca` (usuário ou IP), `pagina`, `por_pagina` |
-| `GET /resumo` | Totais por aplicação | `dias` (padrão 7) |
+| `GET /logs.csv` | Os mesmos logs em CSV (separador `;`) | mesmos filtros |
+| `GET /resumo` | Totais, série diária e falhas recentes | `dias` (padrão 7) |
+| `POST /testar` | Testa um login sem a chave da aplicação (aparece no log como teste) | `aplicacao`, `usuario`, `senha` |
 
 Exemplos:
 
 ```sh
-A=https://seu-dominio/wp-json/aut2x/v1/admin
+A=https://auth.seudominio.com.br/v1/admin
 K="X-Aut2x-Admin-Key: $AUT2X_ADMIN_KEY"
 
 # criar usuário
@@ -133,52 +158,66 @@ curl -X PATCH "$A/usuarios/12" -H "$K" -H 'Content-Type: application/json' -d '{
 curl "$A/logs?aplicacao=assesspro&resultado=0&dias=7" -H "$K"
 ```
 
-Erros seguem o formato do WordPress, com mensagem em português: `{"code":"usuario_existente","message":"O usuário \"maria.souza\" já existe em Interpres.","data":{"status":409}}`. Códigos usados: 400 (dado inválido), 403 (`chave_admin_invalida`), 404, 409 (já existe) e 429.
+Erros vêm assim, com mensagem em português: `{"ok":false,"erro":"usuario_existente","mensagem":"O usuário \"maria.souza\" já existe em Interpres."}`. Status usados: 400 (dado inválido), 401, 403 (`chave_admin_invalida`), 404, 405, 409 (já existe) e 429.
+
+A gestão da própria chave de admin e das configurações (`/v1/admin/chave-admin`, `/v1/admin/config`) só funciona logado no painel, nunca com a chave de admin.
 
 ### Gerir usuários pelo chat com o Claude
 
-1. Gere a chave de admin no wp-admin.
-2. Guarde-a como segredo no ambiente do Claude Code (variável `AUT2X_ADMIN_KEY`) e informe o endereço do site (`AUT2X_URL`). Nunca cole a chave em arquivos do repositório, que é público.
+1. Gere a chave de admin no painel.
+2. Guarde-a como segredo no ambiente do Claude Code (variável `AUT2X_ADMIN_KEY`), junto com o endereço (`AUT2X_URL`, ex.: `https://auth.seudominio.com.br`). Nunca cole a chave em arquivos do repositório, que é público.
 3. Peça pelo chat, por exemplo: "crie o usuário joao.lima no Interpres" ou "desative a maria.souza no AssessPro". O Claude usa a API acima.
 
 Se a chave vazar, gere uma nova em **Configurações**: a anterior para de funcionar na hora.
 
 ## Segurança
 
-- Senhas dos usuários: `password_hash` do PHP (bcrypt), regravadas automaticamente se o algoritmo padrão mudar.
+- A pasta `aut2x-privado` (código e `config.php`) fica fora da pasta pública e ainda traz um `.htaccess` que nega qualquer acesso pela web.
+- Senhas de usuários e administradores: `password_hash` do PHP (bcrypt), regravadas automaticamente se o algoritmo padrão mudar.
 - Chaves de aplicação e de admin: geradas com `random_bytes`, exibidas uma vez, guardadas só como hash SHA-256.
-- Bloqueio contra força bruta: depois de 10 falhas seguidas do mesmo usuário na mesma aplicação em 15 minutos (configurável), as tentativas recebem 429. O bloqueio é por usuário, e não por IP, porque as chamadas chegam todas do servidor da aplicação. Chaves erradas repetidas do mesmo IP (30 para a de aplicação, 10 para a de admin) também recebem 429.
+- Todas as consultas ao banco usam PDO com parâmetros (sem SQL montado com dados do usuário).
+- Painel: sessão PHP com cookie `HttpOnly`, `SameSite=Strict` e `Secure` no HTTPS, token CSRF em toda alteração, expiração após 12 horas sem uso. O primeiro administrador só pode ser criado com o código de instalação do `config.php`.
+- Bloqueio contra força bruta: depois de 10 falhas seguidas do mesmo usuário na mesma aplicação em 15 minutos (configurável), as tentativas recebem 429. O bloqueio é por usuário, e não por IP, porque as chamadas chegam todas do servidor da aplicação. Chaves erradas repetidas do mesmo IP (30 para a de aplicação, 10 para a de admin) e 10 logins errados no painel também recebem 429.
 - Tempo de resposta igual para usuário inexistente e senha errada, para não revelar quais usuários existem.
-- Respostas da API marcadas como não armazenáveis em cache.
-- Logs guardados por 180 dias (configurável) e apagados automaticamente.
+- Respostas da API marcadas como não armazenáveis em cache (inclusive para o LiteSpeed do Hostinger).
+- Logs guardados por 180 dias (configurável) e apagados automaticamente uma vez por dia.
 - Se o site estiver atrás do Cloudflare ou de outro proxy, informe em **Configurações** o cabeçalho com o IP real (ex.: `CF-Connecting-IP`).
 
-Este repositório é público. Nunca versione chaves de API, senhas, `wp-config.php`, arquivos `.env` ou dumps de banco de dados. O `.gitignore` já bloqueia os casos mais comuns.
+Este repositório é público. Nunca versione o `config.php`, chaves de API, senhas, arquivos `.env` ou dumps de banco de dados. O `.gitignore` já bloqueia os casos mais comuns.
 
 ## Desenvolvimento local
 
-Com Docker:
+Com Docker, simulando o layout do Hostinger:
 
 ```sh
 docker network create a2x
-docker run -d --name a2xdb --network a2x -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=wp \
-  -e MARIADB_USER=wp -e MARIADB_PASSWORD=wp mariadb:11
-docker run -d --name a2xwp --network a2x -p 8080:80 -e WORDPRESS_DB_HOST=a2xdb \
-  -e WORDPRESS_DB_USER=wp -e WORDPRESS_DB_PASSWORD=wp -e WORDPRESS_DB_NAME=wp \
-  -v "$PWD/plugin/aut2x:/var/www/html/wp-content/plugins/aut2x" wordpress:php8.2-apache
+docker run -d --name a2xdb --network a2x -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=aut2x \
+  -e MARIADB_USER=aut2x -e MARIADB_PASSWORD=aut2x mariadb:11
+docker exec -i a2xdb mariadb -uaut2x -paut2x aut2x < db/schema.sql
+
+cp aut2x-privado/config.example.php aut2x-privado/config.php   # use host "a2xdb", usuário e senha "aut2x"
+docker run -d --name a2xphp --network a2x -p 8080:80 -v "$PWD:/srv/aut2x" php:8.2-apache sh -c \
+  "docker-php-ext-install pdo_mysql && a2enmod rewrite headers && \
+   sed -i 's#/var/www/html#/srv/aut2x/public#' /etc/apache2/sites-available/000-default.conf && \
+   printf '<Directory /srv/aut2x>\n AllowOverride All\n Require all granted\n</Directory>\n' >> /etc/apache2/apache2.conf && \
+   apache2-foreground"
 ```
 
-Abra `http://localhost:8080`, conclua a instalação do WordPress, ative o plugin Aut2x e ajuste os links permanentes.
+Abra `http://localhost:8080/painel/` e crie o administrador com o código do seu `config.php`.
+
+## Histórico
+
+A primeira versão (v1.0.0) foi um plugin WordPress. Ela foi substituída por esta aplicação PHP própria, mais leve e sem dependências, mantendo o mesmo contrato de respostas da API. O código do plugin continua no histórico do Git.
 
 ## Roadmap
 
-1. **v1 (atual):** autenticação por aplicação, chaves de API, painel administrativo, logs e API de administração.
+1. **v2 (atual):** autenticação por aplicação, chaves de API, painel administrativo, logs e API de administração, em PHP puro.
 2. **Autorização:** códigos de permissão definidos por aplicação e atribuídos aos usuários, retornados na resposta do login.
 3. **Cadastro pelo próprio usuário**, protegido por captcha simples (soma).
 4. **Recuperação de senha.**
 
 ## Identidade visual
 
-Logo "Monograma": a letra A com o expoente 2x, em quadrado arredondado grafite `#111827`, com destaque âmbar `#F59E0B` e sublinhado âmbar. Fontes: Space Grotesk (títulos), Inter (texto) e JetBrains Mono (código). O painel no wp-admin segue a mesma identidade da prévia.
+Logo "Monograma": a letra A com o expoente 2x, em quadrado arredondado grafite `#111827`, com destaque âmbar `#F59E0B` e sublinhado âmbar. Fontes: Space Grotesk (títulos), Inter (texto) e JetBrains Mono (código).
 
 ![Aplicações e chaves de API](docs/img/aplicacoes.png)

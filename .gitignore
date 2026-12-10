@@ -6,14 +6,16 @@
 *.pem
 config.local.php
 secrets/
+aut2x-privado/config.php
 
-# WordPress (o repositório guarda só o plugin)
+# Arquivos de WordPress que não devem entrar
 wp-config.php
 wp-content/uploads/
 wp-content/upgrade/
 wp-content/cache/
 wp-content/backup*/
 *.sql
+!db/schema.sql
 *.sql.gz
 *.log
 debug.log

@@ -262,7 +262,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let seed=20261210;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const pick=a=>a[Math.floor(rnd()*a.length)];
-const ENDPOINT='https://aut2x.seudominio.com.br/wp-json/aut2x/v1/login';
+const ENDPOINT='https://auth.seudominio.com.br/v1/login';
 const now=new Date();
 const day0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
 const dd=n=>new Date(day0.getTime()-n*864e5);
@@ -444,8 +444,8 @@ $('#csv').addEventListener('click',()=>copy('data_hora;aplicacao;usuario;resulta
 let lang='php';
 const keyShown=a=>a&&a.ativa?'a2x_••••••••'+a.fim:'(sem chave ativa)';
 function reqText(){const a=appBy($('#tapp').value),u=$('#tuser').value,bad=$('#tbad').checked;
- return `<span class="k">POST</span> /wp-json/aut2x/v1/login HTTP/1.1
-Host: aut2x.seudominio.com.br
+ return `<span class="k">POST</span> /v1/login HTTP/1.1
+Host: auth.seudominio.com.br
 Content-Type: application/json
 X-Aut2x-Key: ${bad?'a2x_chave-incorreta':esc(keyShown(a))}
 
