@@ -24,7 +24,8 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 | [`scripts/empacotar.sh`](scripts/empacotar.sh) | Gera `dist/aut2x.zip` com tudo o que vai para o Hostinger. |
 | [`.github/workflows/pacote.yml`](.github/workflows/pacote.yml) | A cada mudança na `main`, publica o `aut2x.zip` na página de [Releases](../../releases). |
 | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) | A cada mudança em `public/` na `main`, atualiza o branch `deploy`, que contém **só** a parte pública, para o Hostinger puxar. |
-| [`index.html`](index.html), [`prototype/`](prototype/) | Vitrine e prévia navegável (GitHub Pages). |
+| [`index.html`](index.html), [`sobre.html`](sobre.html), [`site.css`](site.css) | Vitrine e página Sobre nós (GitHub Pages). |
+| [`prototype/`](prototype/) | Prévia navegável: carrega o painel real de `public/painel/` e troca o servidor por uma API simulada no navegador ([`mock-api.js`](prototype/mock-api.js)), com dados fictícios. Ao mudar a API, atualize também o `mock-api.js`. Para abrir localmente: `python3 -m http.server` na raiz e acesse `http://localhost:8000/prototype/`. |
 
 ## Requisitos da v1
 
@@ -190,7 +191,7 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.0.1","banco":"ok","schema":"1"}
+{"ok":true,"servico":"Aut2x","versao":"2.0.2","banco":"ok","schema":"1"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
