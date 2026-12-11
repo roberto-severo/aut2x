@@ -17,6 +17,7 @@ Este guia é para quem vai colocar o login do Aut2x dentro de uma aplicação, c
 - [Passo 8. Proteger as páginas e criar o "Sair"](#passo-8-proteger-as-páginas-e-criar-o-sair)
 - [Passo 9. Testar todos os casos](#passo-9-testar-todos-os-casos)
 - [Passo 10. Conferir a segurança antes de publicar](#passo-10-conferir-a-segurança-antes-de-publicar)
+- [Apps desktop (macOS, Windows e Linux)](#apps-desktop-macos-windows-e-linux)
 - [Referência da API](#referência-da-api)
 - [Problemas comuns](#problemas-comuns)
 - [Exemplos completos](#exemplos-completos)
@@ -43,7 +44,7 @@ Cinco ideias para guardar:
 2. **Chave de API.** Cada aplicação tem **uma chave secreta própria**, no formato `a2x_` seguido de 40 caracteres. Ela vai em todo pedido de login, no cabeçalho `X-Aut2x-Key`. É ela que diz ao Aut2x "sou a aplicação X".
 3. **Usuários por aplicação.** Um usuário pertence a uma única aplicação. A `maria.souza` do Interpres e a `maria.souza` do AssessPro são contas diferentes, com senhas diferentes. A chave define em qual aplicação o login é conferido.
 4. **O Aut2x não guarda sessão.** Ele só responde se a senha confere naquele momento. Manter o usuário logado (cookie, sessão, token) é trabalho da **sua** aplicação, e é isso que este guia ensina.
-5. **A chave nunca vai para o navegador.** Quem tiver a chave pode testar senhas dos seus usuários. Por isso a chamada ao Aut2x sai sempre do **servidor** da sua aplicação (PHP, Node.js, Python), nunca do JavaScript que roda na página.
+5. **A chave nunca vai para o navegador.** Quem tiver a chave pode testar senhas dos seus usuários. Por isso a chamada ao Aut2x sai sempre do **servidor** da sua aplicação (PHP, Node.js, Python), nunca do JavaScript que roda na página. Apps instalados no computador (desktop) são um caso à parte: veja [Apps desktop](#apps-desktop-macos-windows-e-linux).
 
 O que a versão atual **não** faz: autorização (perfis e permissões), cadastro pelo próprio usuário, recuperação de senha e verificação em duas etapas. Quem cadastra e edita usuários é o administrador, pelo painel.
 
@@ -507,6 +508,125 @@ No painel do Aut2x, a tela **Logs** mostra cada tentativa com o **motivo real** 
 - [ ] A mensagem de erro de login é genérica ("usuário ou senha incorretos").
 - [ ] A sessão expira depois de um tempo (ex.: 8 horas).
 - [ ] Se a chave vazar: gere uma nova no painel (**Aplicações › Gerar nova chave**), troque no servidor e reinicie a aplicação. A antiga para de funcionar na hora, então faça as duas coisas em sequência.
+
+---
+
+## Apps desktop (macOS, Windows e Linux)
+
+Tudo o que vem antes neste guia supõe uma aplicação com **servidor**: a chave fica no servidor e o usuário nunca a vê. Num app instalado no computador da pessoa (um app de macOS, por exemplo), **não existe esse servidor no meio**: o próprio app chama o Aut2x. Esta seção explica o que muda.
+
+### Passo D1. Entender o risco da chave dentro do app
+
+Para o app chamar `POST /v1/login`, ele precisa da chave da aplicação. E tudo o que vai dentro de um app instalado pode ser lido por quem tem o app: a chave pode ser extraída do executável, do pacote `.app`, de um `.asar` do Electron ou de um executável do PyInstaller em poucos minutos. Ofuscar só atrasa.
+
+Quem extrair a chave consegue:
+
+- **Testar senhas** dos usuários **daquela aplicação**, direto na API. O bloqueio do Aut2x limita isso a 10 erros seguidos por usuário a cada 15 minutos, o que torna inviável adivinhar uma senha forte, mas não uma senha fraca como `12345678`.
+- **Bloquear de propósito** um usuário por 15 minutos, errando a senha dele 10 vezes.
+
+Quem extrair a chave **não** consegue:
+
+- Descobrir quais usuários existem (a resposta 401 é sempre igual).
+- Ler, criar, alterar ou apagar usuários, nem ver logs (isso exige a chave de admin, que **nunca** vai dentro de app nenhum).
+- Mexer em outras aplicações: a chave só vale para a aplicação dona dela.
+
+### Passo D2. Decidir se o risco é aceitável
+
+| Situação | Usar a chave no app? |
+|---|---|
+| App de uso pessoal, ou de poucas pessoas de confiança, distribuído por você mesmo | **Sim**, seguindo os passos abaixo. |
+| App distribuído para clientes ou para o público, ou baixável por qualquer pessoa | **Não é recomendado.** Coloque um servidor seu no meio (o app chama o seu servidor, que chama o Aut2x, como nos Passos 5 a 8) ou aguarde um modo de login próprio para apps desktop. |
+
+Se for usar, cadastre **uma aplicação só para o app desktop** no painel (ex.: `interpres-desktop`), separada da versão web, se existir. Assim, se a chave vazar, você gera uma nova só para o desktop, sem afetar a web, e os logs mostram de onde veio cada tentativa.
+
+### Passo D3. Não colocar a chave no código nem no Git
+
+Há dois jeitos, do mais seguro para o mais simples:
+
+1. **A pessoa cola a chave no primeiro uso.** O app abre uma tela de configuração pedindo o endereço do Aut2x e a chave, e grava os dois nas **Chaves (Keychain)** do macOS. A chave nunca vai dentro do app que você distribui. Você manda a chave para cada pessoa por um canal privado. Se uma pessoa sair, você gera uma chave nova e manda só para quem continua.
+2. **A chave entra no momento do build.** O script de build lê a chave de uma variável de ambiente da sua máquina e grava num arquivo de configuração dentro do pacote. Ela fica fora do Git, mas **dentro** do app distribuído (vale o risco do Passo D1).
+
+### Passo D4. Guardar a chave nas Chaves (Keychain) do macOS
+
+**Python** (biblioteca [`keyring`](https://pypi.org/project/keyring/), que usa as Chaves no macOS, o Cofre de Credenciais no Windows e o Secret Service no Linux):
+
+```python
+# pip install keyring requests
+import os
+import keyring
+
+SERVICO = "Interpres - Aut2x"   # nome que aparece no app Acesso às Chaves
+
+def configurar(url: str, chave: str) -> None:
+    """Chamada pela tela de configuração, no primeiro uso."""
+    keyring.set_password(SERVICO, "url", url)
+    keyring.set_password(SERVICO, "chave", chave)
+
+def carregar_configuracao() -> bool:
+    """Chamada ao abrir o app. Retorna False se ainda não foi configurado."""
+    url = keyring.get_password(SERVICO, "url")
+    chave = keyring.get_password(SERVICO, "chave")
+    if not url or not chave:
+        return False
+    # A função aut2x_login() do Passo 6 lê estas duas variáveis.
+    os.environ["AUT2X_URL"] = url
+    os.environ["AUT2X_KEY"] = chave
+    return True
+```
+
+**JavaScript (Electron)**: chame o Aut2x só no **processo principal** (`main`), nunca na janela (`renderer`). O `safeStorage` do Electron cifra a chave com as Chaves do macOS.
+
+```js
+// main.js (processo principal). Use a função aut2xLogin() do Passo 6.
+import { app, ipcMain, safeStorage } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { aut2xLogin, aut2xMensagem } from './aut2x.js';
+
+const arquivo = () => path.join(app.getPath('userData'), 'aut2x.bin');
+
+function salvarConfiguracao(url, chave) {
+  const cifrado = safeStorage.encryptString(JSON.stringify({ url, chave }));
+  fs.writeFileSync(arquivo(), cifrado, { mode: 0o600 });
+}
+
+function carregarConfiguracao() {
+  try {
+    const { url, chave } = JSON.parse(safeStorage.decryptString(fs.readFileSync(arquivo())));
+    process.env.AUT2X_URL = url;
+    process.env.AUT2X_KEY = chave;
+    return true;
+  } catch {
+    return false; // ainda não configurado
+  }
+}
+
+// A janela pede o login por IPC e recebe só o resultado, nunca a chave.
+ipcMain.handle('aut2x:entrar', async (_evento, usuario, senha) => {
+  const r = await aut2xLogin(String(usuario).trim(), String(senha));
+  return r.ok ? { ok: true, usuario: r.usuario } : { ok: false, mensagem: aut2xMensagem(r.erro) };
+});
+```
+
+```js
+// preload.js: expõe para a janela apenas a função de entrar.
+import { contextBridge, ipcRenderer } from 'electron';
+contextBridge.exposeInMainWorld('aut2x', {
+  entrar: (usuario, senha) => ipcRenderer.invoke('aut2x:entrar', usuario, senha),
+});
+```
+
+**Swift (app nativo)**: use o *Keychain Services* (`SecItemAdd` e `SecItemCopyMatching`) para guardar a chave e `URLSession` para chamar `POST /v1/login`, com os mesmos cabeçalhos e corpo da [Referência da API](#referência-da-api).
+
+### Passo D5. Cuidar da senha e da sessão dentro do app
+
+- **HTTPS sempre.** O endereço do Aut2x começa com `https://`. No macOS, o próprio sistema (App Transport Security) recusa `http://` por padrão: não desligue essa proteção.
+- **Não grave a senha em log**, em arquivo de configuração, em `UserDefaults` ou em relatório de erro. Limpe o campo de senha depois de enviar.
+- **Sessão em memória.** Depois do login aprovado, guarde o `usuario` em memória enquanto o app estiver aberto. Ao fechar o app, ou depois de um tempo sem uso, peça o login de novo.
+- **"Lembrar de mim"**: hoje o Aut2x não emite token de sessão, então lembrar o login significaria guardar a **senha** do usuário. Se fizer isso, guarde só nas Chaves (Keychain), nunca em arquivo comum. O melhor é pedir a senha a cada abertura.
+- **Sem internet, sem login.** Se o Aut2x não responder, o app mostra "Não foi possível entrar agora" e **não** libera o acesso.
+- **Senhas fortes.** Como a chave pode ser extraída (Passo D1), a proteção que sobra é a senha. Cadastre senhas longas para os usuários do app desktop.
+- **Desativar alguém.** Desative o usuário no painel. Ele não consegue mais entrar, mas uma sessão já aberta no app continua até ele fechar o app.
 
 ---
 
