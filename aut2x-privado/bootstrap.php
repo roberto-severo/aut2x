@@ -4,7 +4,7 @@
  * Esta pasta (aut2x-privado) deve ficar FORA da pasta pública do site.
  */
 
-define( 'AUT2X_VERSAO', '2.0.3' );
+define( 'AUT2X_VERSAO', '2.0.4' );
 define( 'AUT2X_PRIVADO', __DIR__ );
 
 if ( ! is_file( __DIR__ . '/config.php' ) ) {

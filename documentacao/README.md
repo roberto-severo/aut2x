@@ -69,7 +69,7 @@ curl https://seu-dominio.com/aut2x/v1/status
 Resposta esperada:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.0.3","banco":"ok","schema":"1"}
+{"ok":true,"servico":"Aut2x","versao":"2.0.4","banco":"ok","schema":"1"}
 ```
 
 Se aparecer isso, o Aut2x está funcionando e o banco de dados está conectado.
@@ -867,7 +867,7 @@ Se o servidor do Aut2x não tiver reescrita de URL (`mod_rewrite`), o mesmo ende
 Confere se o Aut2x está no ar e conectado ao banco. Não precisa de chave. Útil para monitoramento.
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.0.3","banco":"ok","schema":"1"}
+{"ok":true,"servico":"Aut2x","versao":"2.0.4","banco":"ok","schema":"1"}
 ```
 
 ### `POST /v1/login`
