@@ -40,8 +40,9 @@ const closeM = () => { ov.classList.remove('on'); mb.innerHTML = ''; };
 ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-x]')) closeM(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('on')) closeM(); });
 const falha = e => toast(e.message || 'Algo deu errado.');
+// Só fecha se o modal ainda for o de confirmação: a ação pode ter aberto outro (ex.: a chave gerada).
 const confirmar = (titulo, texto, botao, perigo, acao) => openM(`<h2>${esc(titulo)}</h2><p class="hint">${texto}</p><div class="acts"><button class="btn" data-x>Cancelar</button><button class="btn ${perigo ? 'dark' : 'pri'}" id="mok">${esc(botao)}</button></div>`,
-	() => $('#mok').addEventListener('click', async () => { $('#mok').disabled = true; try { await acao(); closeM(); } catch (e) { $('#mok').disabled = false; falha(e); } }));
+	() => { const ok = $('#mok'); ok.addEventListener('click', async () => { ok.disabled = true; try { await acao(); if (mb.contains(ok)) closeM(); } catch (e) { ok.disabled = false; falha(e); } }); });
 const mostrarChave = (titulo, texto, chave) => openM(`<h2>${esc(titulo)}</h2><p class="hint">${texto}</p><div class="newkey"><code id="nk">${esc(chave)}</code><button class="btn sm" id="cpk">Copiar</button></div><p class="hint">Esta é a única vez que a chave aparece. O Aut2x guarda apenas o hash dela.</p><div class="acts"><button class="btn pri" data-x>Já guardei a chave</button></div>`,
 	() => $('#cpk').addEventListener('click', () => copy(chave)));
 const gerarSenha = () => { const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(14); crypto.getRandomValues(a); return Array.from(a, x => abc[x % abc.length]).join(''); };

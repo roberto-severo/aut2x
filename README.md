@@ -193,7 +193,7 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.0.3","banco":"ok","schema":"1"}
+{"ok":true,"servico":"Aut2x","versao":"2.0.4","banco":"ok","schema":"1"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
