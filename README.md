@@ -6,7 +6,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 
 **Vitrine e documentação da API:** https://roberto-severo.github.io/aut2x/
 **Demonstração do painel (dados fictícios):** https://roberto-severo.github.io/aut2x/prototype/
-**Guia de integração para desenvolvedores (passo a passo, PHP, Node.js e Python):** [`documentacao/`](documentacao/README.md)
+**Guia de integração para desenvolvedores (passo a passo, PHP, Node.js, Python e apps desktop):** [`documentacao/`](documentacao/README.md)
 
 ![Painel do Aut2x](docs/img/painel.png)
 
@@ -26,7 +26,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 | [`.github/workflows/pacote.yml`](.github/workflows/pacote.yml) | A cada mudança na `main`, publica o `aut2x.zip` na página de [Releases](../../releases). |
 | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) | A cada mudança em `public/` na `main`, atualiza o branch `deploy`, que contém **só** a parte pública, para o Hostinger puxar. |
 | [`index.html`](index.html), [`public/sobre.html`](public/sobre.html), [`public/site.css`](public/site.css) | Vitrine (GitHub Pages) e página Sobre nós, que também vai para o Hostinger (`/aut2x/sobre.html`) e é o último item do menu do painel. |
-| [`documentacao/`](documentacao/README.md) | Guia passo a passo para integrar o Aut2x numa aplicação, com referência da API e exemplos completos e testados em PHP, Node.js e Python (`documentacao/exemplos/`). |
+| [`documentacao/`](documentacao/README.md) | Guia passo a passo para integrar o Aut2x numa aplicação, com referência da API, exemplos completos e testados em PHP, Node.js e Python (`documentacao/exemplos/`) e uma seção para apps desktop (macOS, Windows, Linux), com o risco da chave embutida e o uso das Chaves (Keychain). |
 | [`prototype/`](prototype/) | Prévia navegável: carrega o painel real de `public/painel/` e troca o servidor por uma API simulada no navegador ([`mock-api.js`](prototype/mock-api.js)), com dados fictícios. Ao mudar a API, atualize também o `mock-api.js`. Para abrir localmente: `python3 -m http.server` na raiz e acesse `http://localhost:8000/prototype/`. |
 
 ## Requisitos da v1
@@ -280,7 +280,7 @@ if (!empty($resp['ok'])) {
 }
 ```
 
-A chave da aplicação deve ficar **no servidor** (arquivo de configuração fora da pasta pública ou variável de ambiente). Em aplicações só de navegador, o JavaScript chama o back-end da própria aplicação, que chama o Aut2x.
+A chave da aplicação deve ficar **no servidor** (arquivo de configuração fora da pasta pública ou variável de ambiente). Em aplicações só de navegador, o JavaScript chama o back-end da própria aplicação, que chama o Aut2x. Em apps desktop (ex.: macOS), a chave vai junto com o app e pode ser extraída: veja quando isso é aceitável e como integrar na seção [Apps desktop](documentacao/README.md#apps-desktop-macos-windows-e-linux) do guia.
 
 ## API de administração
 
