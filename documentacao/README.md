@@ -18,6 +18,8 @@ Este guia é para quem vai colocar o login do Aut2x dentro de uma aplicação, c
 - [Passo 9. Testar todos os casos](#passo-9-testar-todos-os-casos)
 - [Passo 10. Conferir a segurança antes de publicar](#passo-10-conferir-a-segurança-antes-de-publicar)
 - [Apps desktop (macOS, Windows e Linux)](#apps-desktop-macos-windows-e-linux)
+- [App macOS em Swift e SwiftUI](#app-macos-em-swift-e-swiftui)
+- [Migrar do Firebase Auth para o Aut2x](#migrar-do-firebase-auth-para-o-aut2x)
 - [Referência da API](#referência-da-api)
 - [Problemas comuns](#problemas-comuns)
 - [Exemplos completos](#exemplos-completos)
@@ -616,7 +618,7 @@ contextBridge.exposeInMainWorld('aut2x', {
 });
 ```
 
-**Swift (app nativo)**: use o *Keychain Services* (`SecItemAdd` e `SecItemCopyMatching`) para guardar a chave e `URLSession` para chamar `POST /v1/login`, com os mesmos cabeçalhos e corpo da [Referência da API](#referência-da-api).
+**Swift (app nativo)**: veja a seção [App macOS em Swift e SwiftUI](#app-macos-em-swift-e-swiftui), com o código do Keychain (framework Security) e um app de exemplo completo.
 
 ### Passo D5. Cuidar da senha e da sessão dentro do app
 
@@ -627,6 +629,230 @@ contextBridge.exposeInMainWorld('aut2x', {
 - **Sem internet, sem login.** Se o Aut2x não responder, o app mostra "Não foi possível entrar agora" e **não** libera o acesso.
 - **Senhas fortes.** Como a chave pode ser extraída (Passo D1), a proteção que sobra é a senha. Cadastre senhas longas para os usuários do app desktop.
 - **Desativar alguém.** Desative o usuário no painel. Ele não consegue mais entrar, mas uma sessão já aberta no app continua até ele fechar o app.
+
+---
+
+## App macOS em Swift e SwiftUI
+
+Esta seção é para apps nativos de Mac escritos em Swift, com a interface em SwiftUI. Ela segue as regras da seção [Apps desktop](#apps-desktop-macos-windows-e-linux): a chave fica nas Chaves (Keychain), nunca no código. Se o seu app hoje faz login pelo Firebase, depois desta seção leia [Migrar do Firebase Auth para o Aut2x](#migrar-do-firebase-auth-para-o-aut2x).
+
+O app de exemplo completo está em [`exemplos/swift/`](exemplos/swift/). São quatro arquivos que você pode copiar para o seu projeto:
+
+| Arquivo | O que faz |
+|---|---|
+| [`Aut2xCliente.swift`](exemplos/swift/Sources/Aut2xExemplo/Aut2xCliente.swift) | Chama `POST /v1/login` com `URLSession` e `async/await`. Só usa Foundation. |
+| [`Keychain.swift`](exemplos/swift/Sources/Aut2xExemplo/Keychain.swift) | Grava, lê e apaga dados nas Chaves, com o framework Security. |
+| [`Sessao.swift`](exemplos/swift/Sources/Aut2xExemplo/Sessao.swift) | Estado de login (`ObservableObject`): configuração, usuário logado, mensagens. |
+| [`Telas.swift`](exemplos/swift/Sources/Aut2xExemplo/Telas.swift) | Telas em SwiftUI: configuração no primeiro uso, login e página protegida. |
+
+Requisitos: macOS 13 ou mais novo e Xcode 15 ou mais novo. Nenhuma biblioteca de terceiros.
+
+### Passo S1. Rodar o exemplo
+
+```sh
+cd documentacao/exemplos/swift
+swift run
+```
+
+Na primeira vez, o app pede o endereço do Aut2x e a chave da aplicação e grava os dois no Keychain. Depois mostra a tela de login. Para ver o que ficou gravado, abra o app **Acesso às Chaves** e procure por `com.exemplo.aut2x`.
+
+### Passo S2. Preparar o projeto no Xcode
+
+1. Arraste os quatro arquivos para o seu projeto (`App.swift` do exemplo não é necessário, porque o seu app já tem o dele).
+2. Em `Keychain.swift`, troque `com.exemplo.aut2x` pelo identificador do seu app (o *bundle identifier*, ex.: `com.suaempresa.seuapp`).
+3. Se o app usa **App Sandbox** (aba *Signing & Capabilities*), marque **Outgoing Connections (Client)**. Sem isso, o macOS bloqueia a chamada ao Aut2x. Se o app já falava com o Firebase, essa opção já está marcada.
+4. O endereço do Aut2x tem que ser `https://`. Não crie exceções de *App Transport Security* no `Info.plist`.
+
+### Passo S3. Chamar o Aut2x com URLSession
+
+O coração da integração é esta função, em [`Aut2xCliente.swift`](exemplos/swift/Sources/Aut2xExemplo/Aut2xCliente.swift):
+
+```swift
+struct Aut2xCliente {
+    let config: Aut2xConfig          // url + chave, lidas do Keychain
+    var sessao: URLSession = .shared
+
+    func login(usuario: String, senha: String) async -> Aut2xResultado {
+        var pedido = URLRequest(url: config.url.appendingPathComponent("v1/login"))
+        pedido.httpMethod = "POST"
+        pedido.timeoutInterval = 10
+        pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        pedido.setValue("application/json", forHTTPHeaderField: "Accept")
+        pedido.setValue(config.chave, forHTTPHeaderField: "X-Aut2x-Key")
+        pedido.httpBody = try? JSONEncoder().encode(["usuario": usuario, "senha": senha])
+
+        let dados: Data
+        let resposta: URLResponse
+        do {
+            (dados, resposta) = try await sessao.data(for: pedido)
+        } catch {
+            return .recusado(.indisponivel)        // sem rede, tempo esgotado
+        }
+        guard let http = resposta as? HTTPURLResponse else { return .recusado(.indisponivel) }
+
+        struct Corpo: Decodable { let ok: Bool?; let usuario: String?; let erro: String? }
+        guard let corpo = try? JSONDecoder().decode(Corpo.self, from: dados) else {
+            return .recusado(.indisponivel)
+        }
+        // Só aprova com HTTP 200 e "ok": true.
+        if http.statusCode == 200, corpo.ok == true, let nome = corpo.usuario {
+            return .aprovado(usuario: nome)
+        }
+        if http.statusCode >= 500 { return .recusado(.indisponivel) }
+        return .recusado(Aut2xErro(rawValue: corpo.erro ?? "") ?? .indisponivel)
+    }
+}
+```
+
+`Aut2xResultado` é `.aprovado(usuario:)` ou `.recusado(Aut2xErro)`, e cada `Aut2xErro` já tem a `mensagem` para mostrar na tela (a mesma tabela do [Passo 7](#passo-7-criar-a-tela-de-login-e-a-sessão)).
+
+### Passo S4. Guardar o endereço e a chave no Keychain
+
+[`Keychain.swift`](exemplos/swift/Sources/Aut2xExemplo/Keychain.swift) usa `SecItemAdd`, `SecItemCopyMatching` e `SecItemDelete` com itens do tipo *senha genérica*, acessíveis só com o Mac desbloqueado. A `Sessao` grava a configuração como JSON numa única entrada:
+
+```swift
+func configurar(endereco: String, chave: String) throws {
+    guard let url = URL(string: endereco), url.scheme == "https", url.host != nil else {
+        throw ErroDeConfiguracao(mensagem: "O endereço precisa começar com https://")
+    }
+    guard chave.range(of: "^a2x_[0-9a-f]{40}$", options: .regularExpression) != nil else {
+        throw ErroDeConfiguracao(mensagem: "A chave deve ter o formato a2x_ seguido de 40 caracteres.")
+    }
+    let nova = Aut2xConfig(url: url, chave: chave)
+    try Keychain.salvar(JSONEncoder().encode(nova), conta: "configuracao")
+    config = nova
+}
+```
+
+Quem usa o app cola a chave uma vez, na tela de configuração. Assim, a chave não vai dentro do `.app` que você distribui (veja o [Passo D3](#passo-d3-não-colocar-a-chave-no-código-nem-no-git)).
+
+### Passo S5. Guardar o estado de login e montar as telas
+
+A classe `Sessao` (`@MainActor`, `ObservableObject`) publica três coisas que as telas observam: `config` (se já foi configurado), `usuario` (quem está logado, só em memória) e `mensagem` (o erro para mostrar).
+
+```swift
+func entrar(usuario: String, senha: String) async {
+    guard let config, !entrando else { return }
+    entrando = true
+    defer { entrando = false }
+    switch await Aut2xCliente(config: config).login(usuario: usuario, senha: senha) {
+    case .aprovado(let normalizado):
+        self.usuario = normalizado
+        mensagem = nil
+    case .recusado(let erro):
+        mensagem = erro.mensagem
+        if erro == .chaveInvalida || erro == .indisponivel {
+            log.error("Aut2x recusou: \(erro.rawValue, privacy: .public)")  // nunca a senha
+        }
+    }
+}
+
+func sair() { usuario = nil }   // o Aut2x não guarda sessão
+```
+
+A tela raiz escolhe o que mostrar:
+
+```swift
+struct RaizView: View {
+    @EnvironmentObject private var sessao: Sessao
+    var body: some View {
+        if sessao.config == nil {
+            ConfiguracaoView()                  // primeiro uso
+        } else if let usuario = sessao.usuario {
+            InicioView(usuario: usuario)        // parte protegida do app
+        } else {
+            LoginView()
+        }
+    }
+}
+```
+
+E no `App` do seu projeto:
+
+```swift
+@main
+struct SeuApp: App {
+    @StateObject private var sessao = Sessao()
+    var body: some Scene {
+        WindowGroup { RaizView().environmentObject(sessao) }
+    }
+}
+```
+
+Na `LoginView`, o campo de senha é um `SecureField` e é limpo assim que o botão **Entrar** é clicado. As funções do app que só podem rodar com alguém logado (por exemplo, começar uma gravação) devem conferir `sessao.usuario != nil` antes de começar.
+
+### Passo S6. Testar
+
+Use a tabela do [Passo 9](#passo-9-testar-todos-os-casos). Para o caso "Aut2x fora do ar", desligue o Wi-Fi: o app tem que mostrar "Não foi possível entrar agora" e **não** pode liberar o acesso.
+
+---
+
+## Migrar do Firebase Auth para o Aut2x
+
+Roteiro para um app que hoje faz login com e-mail e senha pelo Firebase Authentication e vai passar a usar o Aut2x. Os exemplos são em Swift, mas os passos valem para qualquer linguagem.
+
+### Passo M1. Fazer o inventário do que o Firebase faz hoje
+
+Procure no projeto (no Xcode, **Find › Find in Project**) por `Firebase`. Anote cada uso:
+
+| No Firebase | O que faz | No Aut2x |
+|---|---|---|
+| `FirebaseApp.configure()` | Inicia o SDK | Some. Basta a `Sessao()` |
+| `Auth.auth().signIn(withEmail:password:)` | Login | `await sessao.entrar(usuario:senha:)` |
+| `Auth.auth().currentUser` | Quem está logado | `sessao.usuario` |
+| `Auth.auth().addStateDidChangeListener` | Avisa quando loga ou desloga | `@Published var usuario` (a SwiftUI atualiza sozinha) |
+| `try Auth.auth().signOut()` | Sair | `sessao.sair()` |
+| `user.uid` | Identificador do usuário | O nome de usuário devolvido pelo Aut2x |
+| `Auth.auth().createUser(...)` | Cadastro pelo próprio usuário | **Não existe.** O administrador cadastra no painel. |
+| `sendPasswordReset(withEmail:)` | Recuperar senha | **Não existe.** O administrador troca a senha no painel. |
+
+Atenção a dois pontos antes de seguir:
+
+- **Outros produtos do Firebase.** Se o app também usa Firestore, Realtime Database ou Storage com regras do tipo `request.auth != null`, essas regras param de funcionar quando o login sair do Firebase. Se for o caso, resolva isso antes (ou mantenha esses produtos com outro tipo de acesso). Se o app usa o Firebase só para login, pode remover tudo.
+- **Login lembrado.** O Firebase mantém a pessoa logada entre uma abertura e outra do app. O Aut2x não emite token de sessão, então, com o exemplo deste guia, a pessoa **digita a senha a cada vez que abre o app**. Avise os usuários dessa mudança.
+
+### Passo M2. Criar a aplicação no Aut2x
+
+1. No painel do Aut2x, crie a aplicação do seu app (ex.: identificador `seu-app`) e copie a chave ([Passo 2](#passo-2-cadastrar-a-sua-aplicação-e-copiar-a-chave)).
+2. Teste a chave com curl ([Passo 4](#passo-4-testar-a-api-com-curl-antes-de-programar)).
+
+### Passo M3. Recadastrar os usuários no Aut2x
+
+As senhas **não podem ser trazidas** do Firebase. O Firebase até exporta as senhas cifradas (com `firebase auth:export`), mas num formato próprio (uma variação do scrypt) que o Aut2x não sabe conferir. Então cada usuário precisa de uma senha nova no Aut2x.
+
+1. Liste os usuários atuais: no console do Firebase, abra **Authentication › Users**. Para muitos usuários, use a [Firebase CLI](https://firebase.google.com/docs/cli): `firebase auth:export usuarios.json --format=json`. Esse arquivo tem dados pessoais: **não** coloque no Git e apague depois.
+2. Escolha o nome de usuário de cada um no Aut2x. O mais simples é usar o **próprio e-mail**, que as pessoas já sabem digitar. O Aut2x aceita letras sem acento, números e `. _ @ -`, até 60 caracteres, e guarda tudo em minúsculas. Um e-mail com `+` (ex.: `ana+teste@...`) precisa de outro nome.
+3. Cadastre cada usuário no painel (**Usuários › Novo usuário**, na aplicação do seu app) com uma senha provisória forte, de 8 a 200 caracteres. Para muitos usuários, use a [API de administração](../README.md#api-de-administração) num script, por exemplo:
+
+   ```sh
+   curl -X POST "https://seu-dominio.com/aut2x/v1/admin/usuarios" \
+     -H "X-Aut2x-Admin-Key: $AUT2X_ADMIN_KEY" -H 'Content-Type: application/json' \
+     -d '{"aplicacao":"seu-app","usuario":"ana@exemplo.com","senha":"uma-senha-provisoria-forte"}'
+   ```
+
+4. Mande a senha provisória a cada pessoa por um canal privado (nunca no mesmo e-mail que leva a chave da aplicação). Como o Aut2x ainda não tem troca de senha pelo próprio usuário, quem quiser outra senha pede ao administrador.
+
+### Passo M4. Trocar o código de login
+
+1. Copie para o projeto os quatro arquivos do [Passo S2](#passo-s2-preparar-o-projeto-no-xcode).
+2. Troque cada uso do Firebase pela coluna "No Aut2x" da tabela do Passo M1.
+3. Onde o app usava `user.uid` para identificar dados locais (pastas, preferências, gravações), passe a usar o nome de usuário do Aut2x. Se já existem dados gravados com o `uid` antigo, faça uma conversão única: com o `usuarios.json` exportado, monte a correspondência `uid → e-mail` e renomeie as pastas ou chaves na primeira abertura da nova versão.
+4. Apague a tela de "criar conta" e o link "esqueci minha senha", ou troque por um texto do tipo "Fale com o administrador".
+
+### Passo M5. Remover o SDK do Firebase
+
+Só depois que o login pelo Aut2x estiver funcionando:
+
+1. No Xcode, em **Project › Package Dependencies**, remova `firebase-ios-sdk` (se usa CocoaPods, tire as linhas `Firebase` do `Podfile` e rode `pod install`).
+2. Apague o `GoogleService-Info.plist` do projeto.
+3. Apague `import FirebaseCore`, `import FirebaseAuth` e a chamada `FirebaseApp.configure()`.
+4. Compile e rode os testes do [Passo 9](#passo-9-testar-todos-os-casos).
+
+### Passo M6. Publicar e desligar o Firebase Auth
+
+1. Distribua a nova versão do app junto com a chave da aplicação e a senha provisória de cada pessoa.
+2. Acompanhe a tela **Logs** do painel do Aut2x nos primeiros dias: falhas de "Usuário inexistente" mostram quem ainda tenta entrar com um nome diferente do cadastrado.
+3. Quando todos estiverem usando a versão nova, desative o provedor "E-mail/senha" no console do Firebase (**Authentication › Sign-in method**) e, se não usar mais nada do Firebase, apague os usuários de lá.
 
 ---
 
@@ -715,7 +941,7 @@ Para criar, alterar e desativar usuários por código (sem abrir o painel), exis
 
 ## Exemplos completos
 
-A pasta [`exemplos/`](exemplos/) tem uma aplicação mínima, funcionando, em cada linguagem: tela de login, sessão, página protegida e botão Sair. Os três foram testados contra o Aut2x v2.0.3.
+A pasta [`exemplos/`](exemplos/) tem uma aplicação mínima, funcionando, em cada linguagem: tela de login, sessão, página protegida e botão Sair. Os exemplos de PHP, Node.js e Python foram testados contra o Aut2x v2.0.3.
 
 ### PHP puro ([`exemplos/php/`](exemplos/php/))
 
@@ -758,3 +984,19 @@ pip install -r requirements.txt
 AUT2X_URL=https://seu-dominio.com/aut2x AUT2X_KEY=a2x_... SECRET_KEY=um-texto-longo flask --app app run
 # abra http://localhost:5000
 ```
+
+### Swift + SwiftUI, para macOS ([`exemplos/swift/`](exemplos/swift/))
+
+| Arquivo | O que faz |
+|---|---|
+| [`Aut2xCliente.swift`](exemplos/swift/Sources/Aut2xExemplo/Aut2xCliente.swift) | `POST /v1/login` com `URLSession` e `async/await` |
+| [`Keychain.swift`](exemplos/swift/Sources/Aut2xExemplo/Keychain.swift) | Endereço e chave guardados nas Chaves (Keychain) |
+| [`Sessao.swift`](exemplos/swift/Sources/Aut2xExemplo/Sessao.swift) | Estado de login para a SwiftUI |
+| [`Telas.swift`](exemplos/swift/Sources/Aut2xExemplo/Telas.swift) e [`App.swift`](exemplos/swift/Sources/Aut2xExemplo/App.swift) | Configuração, login e página protegida |
+
+```sh
+cd documentacao/exemplos/swift
+swift run
+```
+
+O `Aut2xCliente.swift` foi compilado (Swift 6) e testado contra o Aut2x v2.0.3. As telas e o Keychain dependem do macOS e foram revisados, mas não executados num Mac.
