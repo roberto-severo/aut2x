@@ -6,6 +6,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 
 **Vitrine e documentação da API:** https://roberto-severo.github.io/aut2x/
 **Demonstração do painel (dados fictícios):** https://roberto-severo.github.io/aut2x/prototype/
+**Guia de integração para desenvolvedores (passo a passo, PHP, Node.js e Python):** [`documentacao/`](documentacao/README.md)
 
 ![Painel do Aut2x](docs/img/painel.png)
 
@@ -25,6 +26,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 | [`.github/workflows/pacote.yml`](.github/workflows/pacote.yml) | A cada mudança na `main`, publica o `aut2x.zip` na página de [Releases](../../releases). |
 | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) | A cada mudança em `public/` na `main`, atualiza o branch `deploy`, que contém **só** a parte pública, para o Hostinger puxar. |
 | [`index.html`](index.html), [`public/sobre.html`](public/sobre.html), [`public/site.css`](public/site.css) | Vitrine (GitHub Pages) e página Sobre nós, que também vai para o Hostinger (`/aut2x/sobre.html`) e é o último item do menu do painel. |
+| [`documentacao/`](documentacao/README.md) | Guia passo a passo para integrar o Aut2x numa aplicação, com referência da API e exemplos completos e testados em PHP, Node.js e Python (`documentacao/exemplos/`). |
 | [`prototype/`](prototype/) | Prévia navegável: carrega o painel real de `public/painel/` e troca o servidor por uma API simulada no navegador ([`mock-api.js`](prototype/mock-api.js)), com dados fictícios. Ao mudar a API, atualize também o `mock-api.js`. Para abrir localmente: `python3 -m http.server` na raiz e acesse `http://localhost:8000/prototype/`. |
 
 ## Requisitos da v1
@@ -238,6 +240,8 @@ No painel, se o código de instalação for recusado, confira se você digitou o
 - Se a versão mudar o banco, as notas da release dizem o que fazer.
 
 ## API de login (usada pelas aplicações)
+
+> Para integrar uma aplicação do zero, siga o [guia de integração passo a passo](documentacao/README.md). Abaixo, o resumo.
 
 ```
 POST https://seudominio.com.br/aut2x/v1/login
