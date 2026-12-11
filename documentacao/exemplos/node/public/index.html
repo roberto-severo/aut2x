@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Minha aplicação</title></head>
+<body>
+<!-- Este JavaScript roda no NAVEGADOR: ele não conhece a chave do Aut2x.
+     Ele só conversa com o servidor da própria aplicação (/api/...). -->
+<div id="entrar" hidden>
+  <h1>Entrar</h1>
+  <p id="erro" style="color:#b91c1c"></p>
+  <form id="form">
+    <p><label>Usuário<br><input name="usuario" autocomplete="username" required></label></p>
+    <p><label>Senha<br><input name="senha" type="password" autocomplete="current-password" required></label></p>
+    <button>Entrar</button>
+  </form>
+</div>
+<div id="logado" hidden>
+  <h1>Olá, <span id="nome"></span>!</h1>
+  <p id="segredo"></p>
+  <button id="sair">Sair</button>
+</div>
+<script>
+const json = { 'Content-Type': 'application/json' };
+
+async function mostrar() {
+  const r = await fetch('/api/eu');
+  const d = await r.json();
+  document.getElementById('entrar').hidden = d.ok;
+  document.getElementById('logado').hidden = !d.ok;
+  if (d.ok) {
+    document.getElementById('nome').textContent = d.usuario;
+    const s = await (await fetch('/api/segredo')).json();
+    document.getElementById('segredo').textContent = s.mensagem;
+  }
+}
+
+document.getElementById('form').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const r = await fetch('/api/entrar', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ usuario: f.get('usuario'), senha: f.get('senha') }),
+  });
+  const d = await r.json();
+  document.getElementById('erro').textContent = d.ok ? '' : d.mensagem;
+  if (d.ok) { ev.target.reset(); mostrar(); }
+};
+
+document.getElementById('sair').onclick = async () => {
+  await fetch('/api/sair', { method: 'POST', headers: json, body: '{}' });
+  mostrar();
+};
+
+mostrar();
+</script>
+</body>
+</html>

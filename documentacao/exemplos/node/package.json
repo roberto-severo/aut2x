@@ -1,0 +1,12 @@
+{
+  "name": "aut2x-exemplo-node",
+  "private": true,
+  "type": "module",
+  "description": "Exemplo de login com o Aut2x em Node.js + Express",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "^5.1.0",
+    "express-session": "^1.18.1"
+  }
+}
