@@ -9,8 +9,9 @@
 
 /**
  * Confere usuário e senha no Aut2x.
- * @returns {Promise<{ok: boolean, erro: string|null, usuario: string|null, status: number}>}
- *   ok=true  -> login aprovado; "usuario" traz o nome normalizado (minúsculas).
+ * @returns {Promise<{ok: boolean, erro: string|null, usuario: string|null, permissoes: string[], status: number}>}
+ *   ok=true  -> login aprovado; "usuario" traz o nome normalizado (minúsculas) e
+ *               "permissoes", o que o administrador liberou para ele (pode ser vazia).
  *   ok=false -> "erro": credenciais_invalidas, muitas_tentativas,
  *               chave_invalida (configuração da SUA aplicação) ou indisponivel.
  */
@@ -35,7 +36,7 @@ export async function aut2xLogin(usuario, senha) {
     });
   } catch (e) {
     console.error('Aut2x inacessível:', e.message);
-    return { ok: false, erro: 'indisponivel', usuario: null, status: 0 };
+    return { ok: false, erro: 'indisponivel', usuario: null, permissoes: [], status: 0 };
   }
 
   let dados = null;
@@ -43,12 +44,12 @@ export async function aut2xLogin(usuario, senha) {
     dados = await resp.json();
   } catch {
     console.error(`Aut2x respondeu algo que não é JSON (HTTP ${resp.status}).`);
-    return { ok: false, erro: 'indisponivel', usuario: null, status: resp.status };
+    return { ok: false, erro: 'indisponivel', usuario: null, permissoes: [], status: resp.status };
   }
 
   // Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
   if (resp.status === 200 && dados?.ok === true) {
-    return { ok: true, erro: null, usuario: dados.usuario, status: 200 };
+    return { ok: true, erro: null, usuario: dados.usuario, permissoes: dados.permissoes ?? [], status: 200 };
   }
 
   let erro = typeof dados?.erro === 'string' ? dados.erro : 'indisponivel';
@@ -56,7 +57,7 @@ export async function aut2xLogin(usuario, senha) {
   if (erro === 'chave_invalida' || erro === 'indisponivel') {
     console.error(`Aut2x: ${erro} (HTTP ${resp.status}). Confira AUT2X_URL, AUT2X_KEY e se a aplicação está ativa no painel.`);
   }
-  return { ok: false, erro, usuario: null, status: resp.status };
+  return { ok: false, erro, usuario: null, permissoes: [], status: resp.status };
 }
 
 /** Mensagem para mostrar na tela de login, a partir do código de erro. */

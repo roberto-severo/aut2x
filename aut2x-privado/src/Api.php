@@ -33,6 +33,9 @@ class Aut2x_Api {
 			array( 'POST', '#^/v1/admin/aplicacoes/([a-z0-9-]+)/chave$#', 'apps_nova_chave', 'admin' ),
 			array( 'DELETE', '#^/v1/admin/aplicacoes/([a-z0-9-]+)/chave$#', 'apps_revogar_chave', 'admin' ),
 
+			array( 'GET', '#^/v1/admin/aplicacoes/([a-z0-9-]+)/permissoes$#', 'permissoes_obter', 'admin' ),
+			array( 'PUT|POST', '#^/v1/admin/aplicacoes/([a-z0-9-]+)/permissoes$#', 'permissoes_salvar', 'admin' ),
+
 			array( 'GET', '#^/v1/admin/usuarios$#', 'usuarios_listar', 'admin' ),
 			array( 'POST', '#^/v1/admin/usuarios$#', 'usuarios_criar', 'admin' ),
 			array( 'GET', '#^/v1/admin/usuarios/(\d+)$#', 'usuarios_obter', 'admin' ),
@@ -95,6 +98,7 @@ class Aut2x_Api {
 				if ( ! in_array( $metodo, explode( '|', $r[0] ), true ) ) {
 					continue;
 				}
+				Aut2x_Db::migrar();
 				self::autorizar( $r[3], $metodo );
 				$args = array_slice( $m, 1 );
 				$res  = call_user_func_array( array( __CLASS__, $r[2] ), $args );
@@ -156,7 +160,7 @@ class Aut2x_Api {
 	private static function corpo() {
 		if ( null === self::$corpo ) {
 			$tipo = isset( $_SERVER['CONTENT_TYPE'] ) ? strtolower( $_SERVER['CONTENT_TYPE'] ) : '';
-			$raw  = (string) file_get_contents( 'php://input', false, null, 0, 65536 );
+			$raw  = (string) file_get_contents( 'php://input', false, null, 0, 262144 );
 			if ( false !== strpos( $tipo, 'json' ) || ( '' !== $raw && '{' === $raw[0] ) ) {
 				$d = json_decode( $raw, true );
 				if ( null === $d && '' !== trim( $raw ) ) {
@@ -220,7 +224,17 @@ class Aut2x_Api {
 		if ( ! $r['ok'] ) {
 			return array( $r['status'], array( 'ok' => false, 'erro' => $r['erro'] ) );
 		}
-		return array( 200, array( 'ok' => true, 'usuario' => $r['usuario']->usuario, 'aplicacao' => $app->slug, 'em' => gmdate( 'Y-m-d\TH:i:s\Z' ) ) );
+		return array( 200, self::corpo_aprovado( $app, $r['usuario'] ) );
+	}
+
+	private static function corpo_aprovado( $app, $usuario ) {
+		return array(
+			'ok'         => true,
+			'usuario'    => $usuario->usuario,
+			'aplicacao'  => $app->slug,
+			'permissoes' => Aut2x_Permissoes::de_usuario( $usuario->id ),
+			'em'         => gmdate( 'Y-m-d\TH:i:s\Z' ),
+		);
 	}
 
 	/* ---------------------------------------------------------------- painel */
@@ -296,6 +310,14 @@ class Aut2x_Api {
 		return array( 200, array( 'aplicacao' => Aut2x_Core::formatar_app( Aut2x_Core::revogar_chave_app( $ref ) ) ) );
 	}
 
+	public static function permissoes_obter( $ref ) {
+		return array( 200, Aut2x_Permissoes::catalogo( Aut2x_Core::exigir_app( $ref )->id ) + array( 'modelo' => Aut2x_Permissoes::modelo() ) );
+	}
+
+	public static function permissoes_salvar( $ref ) {
+		return array( 200, Aut2x_Permissoes::salvar_catalogo( Aut2x_Core::exigir_app( $ref )->id, self::corpo() ) );
+	}
+
 	/* -------------------------------------------------------------- usuários */
 
 	public static function usuarios_listar() {
@@ -311,8 +333,9 @@ class Aut2x_Api {
 			)
 		);
 		$saida = array();
+		$perms = Aut2x_Permissoes::de_usuarios( array_column( $rows, 'id' ) );
 		foreach ( $rows as $u ) {
-			$f             = Aut2x_Core::formatar_usuario( $u, $u->app_slug );
+			$f             = Aut2x_Core::formatar_usuario( $u, $u->app_slug, $perms[ (int) $u->id ] );
 			$f['app_nome'] = $u->app_nome;
 			$f['app_cor']  = $u->app_cor;
 			$saida[]       = $f;
@@ -330,13 +353,14 @@ class Aut2x_Api {
 			(string) self::param( 'aplicacao', '' ),
 			self::param( 'usuario', '' ),
 			self::param( 'senha', '' ),
-			null === $ativo ? true : Aut2x_Core::booleano( $ativo )
+			null === $ativo ? true : Aut2x_Core::booleano( $ativo ),
+			self::so( self::corpo(), array( 'permissoes', 'perfil' ) )
 		);
 		return array( 201, array( 'usuario' => Aut2x_Core::formatar_usuario( $u ) ) );
 	}
 
 	public static function usuarios_atualizar( $id ) {
-		$u = Aut2x_Core::atualizar_usuario( $id, self::so( self::corpo(), array( 'usuario', 'senha', 'ativo' ) ) );
+		$u = Aut2x_Core::atualizar_usuario( $id, self::so( self::corpo(), array( 'usuario', 'senha', 'ativo', 'permissoes', 'perfil' ) ) );
 		return array( 200, array( 'usuario' => Aut2x_Core::formatar_usuario( $u ) ) );
 	}
 
@@ -430,7 +454,7 @@ class Aut2x_Api {
 		$app = Aut2x_Core::exigir_app( (string) self::param( 'aplicacao', '' ) );
 		$r   = Aut2x_Core::autenticar( $app, self::param( 'usuario', '' ), self::param( 'senha', '' ), 'teste' );
 		$corpo = $r['ok']
-			? array( 'ok' => true, 'usuario' => $r['usuario']->usuario, 'aplicacao' => $app->slug, 'em' => gmdate( 'Y-m-d\TH:i:s\Z' ) )
+			? self::corpo_aprovado( $app, $r['usuario'] )
 			: array( 'ok' => false, 'erro' => $r['erro'] );
 		return array( 200, array( 'status' => $r['status'], 'resposta' => $corpo, 'motivo_no_log' => $r['motivo'] ) );
 	}

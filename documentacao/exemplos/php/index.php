@@ -26,6 +26,11 @@ function csrf_ok(): bool
 {
     return hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''));
 }
+/** O usuário logado tem esta permissão? Confira sempre no servidor, antes de executar a ação. */
+function pode(string $codigo): bool
+{
+    return in_array($codigo, $_SESSION['permissoes'] ?? [], true);
+}
 function e(string $t): string
 {
     return htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
@@ -43,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $acao === 'entrar') {
         if ($r['ok']) {
             session_regenerate_id(true);           // novo id de sessão após o login
             $_SESSION['usuario'] = $r['usuario'];  // nome normalizado devolvido pelo Aut2x
+            $_SESSION['permissoes'] = $r['permissoes']; // o que ele pode fazer, até o próximo login
             $_SESSION['desde']   = time();
             header('Location: ./');
             exit;
@@ -69,6 +75,7 @@ $logado = $_SESSION['usuario'] ?? null;
 <?php if ($logado): ?>
   <h1>Olá, <?= e($logado) ?>!</h1>
   <p>Você entrou às <?= date('H:i', $_SESSION['desde']) ?>. Esta é uma página protegida.</p>
+  <?php if (pode('relatorios.ver')): ?><p>Você pode ver os relatórios.</p><?php endif; ?>
   <form method="post" action="?acao=sair">
     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
     <button>Sair</button>

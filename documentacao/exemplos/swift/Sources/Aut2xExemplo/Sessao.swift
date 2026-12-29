@@ -7,6 +7,7 @@ import os
 final class Sessao: ObservableObject {
     @Published private(set) var config: Aut2xConfig?
     @Published private(set) var usuario: String?
+    @Published private(set) var permissoes: [String] = [] // o que o usuário pode fazer
     @Published private(set) var entrando = false
     @Published var mensagem: String?
 
@@ -41,8 +42,9 @@ final class Sessao: ObservableObject {
 
         let nome = usuario.trimmingCharacters(in: .whitespacesAndNewlines)
         switch await Aut2xCliente(config: config).login(usuario: nome, senha: senha) {
-        case .aprovado(let normalizado):
+        case .aprovado(let normalizado, let permissoes):
             self.usuario = normalizado
+            self.permissoes = permissoes
             mensagem = nil
         case .recusado(let erro):
             mensagem = erro.mensagem
@@ -53,9 +55,15 @@ final class Sessao: ObservableObject {
         }
     }
 
+    /// Ex.: `if sessao.pode("relatorios.ver") { ... }`
+    func pode(_ codigo: String) -> Bool {
+        permissoes.contains(codigo)
+    }
+
     /// Sair: o Aut2x não guarda sessão, basta esquecer o usuário.
     func sair() {
         usuario = nil
+        permissoes = []
     }
 
     /// Para trocar de chave ou de endereço.
@@ -63,6 +71,7 @@ final class Sessao: ObservableObject {
         Keychain.apagar(conta: Self.contaConfig)
         config = nil
         usuario = nil
+        permissoes = []
     }
 }
 

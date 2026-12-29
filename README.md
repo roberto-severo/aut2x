@@ -2,7 +2,7 @@
 
 Serviço de autenticação próprio para as aplicações da Fábrica de Serviços (Interpres, AssessPro e outras). Faz o papel que o Firebase Authentication faria, mas rodando na nossa própria hospedagem.
 
-As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Python etc.), chamam uma API REST e recebem a resposta "ok" ou "não ok".
+As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Python etc.), chamam uma API REST e recebem a resposta "ok" ou "não ok". Se o login for aprovado, recebem também a lista do que aquele usuário pode fazer.
 
 **Vitrine e documentação da API:** https://roberto-severo.github.io/aut2x/
 **Demonstração do painel (dados fictícios):** https://roberto-severo.github.io/aut2x/prototype/
@@ -29,11 +29,12 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 | [`documentacao/`](documentacao/README.md) | Guia passo a passo para integrar o Aut2x numa aplicação, com referência da API, exemplos completos e testados em PHP, Node.js e Python (`documentacao/exemplos/`), uma seção para apps desktop (macOS, Windows, Linux), com o risco da chave embutida e o uso das Chaves (Keychain), um app de exemplo em Swift/SwiftUI e o roteiro para migrar do Firebase Auth. |
 | [`prototype/`](prototype/) | Prévia navegável: carrega o painel real de `public/painel/` e troca o servidor por uma API simulada no navegador ([`mock-api.js`](prototype/mock-api.js)), com dados fictícios. Ao mudar a API, atualize também o `mock-api.js`. Para abrir localmente: `python3 -m http.server` na raiz e acesse `http://localhost:8000/prototype/`. |
 
-## Requisitos da v1
+## Requisitos
 
 - Hospedagem com PHP 7.4 ou mais novo (extensão `pdo_mysql`, padrão no Hostinger) e MySQL 5.7+ ou MariaDB 10.3+.
 - Interface somente em português.
-- **Somente autenticação.** A aplicação envia usuário e senha e recebe ok ou não ok.
+- **Autenticação.** A aplicação envia usuário e senha e recebe ok ou não ok.
+- **Autorização (desde a v2.1.0).** O administrador marca as permissões de cada usuário e o login aprovado devolve a lista. O que cada permissão significa é a aplicação que decide. Veja [Permissões](#permissões-autorização).
 - Cada aplicação cadastrada tem sua própria **chave de API**, enviada no cabeçalho `X-Aut2x-Key`.
 - Usuários são identificados por nome de usuário e senha, **únicos por aplicação** (o mesmo nome pode existir em aplicações diferentes, com senhas independentes).
 - Só o administrador cadastra e edita aplicações e usuários, pelo painel ou pela API de administração.
@@ -42,12 +43,15 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 
 ## Modelo do banco
 
-O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria cinco tabelas (todas com prefixo `a2x_`, datas em UTC):
+O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria nove tabelas (todas com prefixo `a2x_`, datas em UTC):
 
 | Tabela | Conteúdo |
 |---|---|
 | `a2x_apps` | Aplicações: identificador, nome, cor, hash SHA-256 da chave de API, se está ativa. |
 | `a2x_usuarios` | Usuários de cada aplicação: nome (único por aplicação), hash da senha (`password_hash`), situação, último acesso. |
+| `a2x_permissoes` | Catálogo de permissões de cada aplicação: código (ex.: `registros.ver`), nome e ordem. |
+| `a2x_perfis`, `a2x_perfil_permissoes` | Perfis de cada aplicação (atalhos) e as permissões que cada um marca. |
+| `a2x_usuario_permissoes` | Permissões marcadas para cada usuário. É o que o login devolve. |
 | `a2x_logs` | Cada tentativa de login: data, aplicação, usuário, sucesso, motivo real, IP e origem (`api`, `teste`, `admin`, `painel`). |
 | `a2x_admins` | Administradores do painel. |
 | `a2x_opcoes` | Configurações (limite de tentativas, retenção de logs, hash da chave de admin). |
@@ -87,6 +91,7 @@ No fim, as pastas da sua conta devem ficar assim:
 │       ├── Core.php
 │       ├── Db.php
 │       ├── Erro.php
+│       ├── Permissoes.php
 │       └── Sessao.php
 └── domains/
     └── seudominio.com.br/
@@ -193,11 +198,11 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.0.4","banco":"ok","schema":"1"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.0","banco":"ok","schema":"2"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
-- `"schema":"1"` quer dizer que as tabelas foram criadas (isso acontece sozinho nesse primeiro acesso).
+- `"schema":"2"` quer dizer que as tabelas foram criadas (isso acontece sozinho nesse primeiro acesso).
 
 Se aparecer outra coisa, veja [Se algo der errado](#se-algo-der-errado).
 
@@ -235,9 +240,12 @@ No painel, se o código de instalação for recusado, confira se você digitou o
 
 ### Como atualizar para uma versão nova
 
+Atualize primeiro a parte privada e depois a pública, porque o painel novo depende da API nova.
+
 - **Parte pública:** com a opção A, abra **Avançado › Git** no hPanel e clique em **Implantar**. Com a opção B, envie de novo o conteúdo da pasta `public` do zip novo para `public_html/aut2x`.
 - **Parte privada:** baixe o zip novo, extraia na raiz da conta (como no passo 3) e confirme a substituição dos arquivos. O seu `config.php` não é afetado, porque o zip não traz esse arquivo. Apague a pasta `public` extraída se usa a opção A.
-- Se a versão mudar o banco, as notas da release dizem o que fazer.
+- **Banco de dados:** não precisa fazer nada. No primeiro acesso depois da atualização, o Aut2x cria sozinho as tabelas que faltam, sem alterar as existentes.
+- **Da v2.0 para a v2.1.0 (permissões):** as aplicações que já existem recebem a lista genérica, e os usuários continuam entrando normalmente, com `"permissoes": []` até você marcar as deles. As aplicações que já usam o login não precisam mudar nada.
 
 ## API de login (usada pelas aplicações)
 
@@ -255,7 +263,7 @@ O corpo também pode ir como formulário (`usuario=...&senha=...`). O nome de us
 
 | Situação | Status | Corpo |
 |---|---|---|
-| Credenciais corretas | 200 | `{"ok":true,"usuario":"maria.souza","aplicacao":"interpres","em":"2026-12-10T20:47:49Z"}` |
+| Credenciais corretas | 200 | `{"ok":true,"usuario":"maria.souza","aplicacao":"interpres","permissoes":["registros.ver","relatorios.ver"],"em":"2026-12-10T20:47:49Z"}` |
 | Chave ausente, inválida ou revogada, ou aplicação desativada | 403 | `{"ok":false,"erro":"chave_invalida"}` |
 | Usuário ou senha incorretos, usuário inativo, campo em branco | 401 | `{"ok":false,"erro":"credenciais_invalidas"}` |
 | Muitas falhas seguidas do mesmo usuário na mesma aplicação | 429 | `{"ok":false,"erro":"muitas_tentativas"}` |
@@ -277,10 +285,49 @@ curl_setopt_array($ch, [
 $resp = json_decode(curl_exec($ch), true);
 if (!empty($resp['ok'])) {
   // login aprovado
+  $permissoes = $resp['permissoes'] ?? [];
+  if (in_array('registros.editar', $permissoes, true)) {
+    // pode editar
+  }
 }
 ```
 
 A chave da aplicação deve ficar **no servidor** (arquivo de configuração fora da pasta pública ou variável de ambiente). Em aplicações só de navegador, o JavaScript chama o back-end da própria aplicação, que chama o Aut2x. Em apps desktop (ex.: macOS), a chave vai junto com o app e pode ser extraída: veja quando isso é aceitável e como integrar na seção [Apps desktop](documentacao/README.md#apps-desktop-macos-windows-e-linux) do guia.
+
+## Permissões (autorização)
+
+1. O administrador marca, com caixas de seleção, o que cada usuário pode fazer (**Usuários › Novo usuário**, ou o botão **Permissões** na linha do usuário).
+2. A aplicação chama o login. Se usuário e senha estiverem corretos, a resposta traz o array `permissoes`. Se o login falhar, não traz permissão nenhuma.
+3. A aplicação confere se o código está no array antes de executar cada ação. O Aut2x não sabe nem impõe o que cada código significa.
+
+Toda aplicação começa com esta lista genérica. A primeira coluna é o código que a aplicação recebe, e as outras são os perfis, que servem de atalho para marcar as caixas:
+
+| Permissão | Administrador | Gerente | Editor | Leitor | Convidado |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `registros.ver` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `registros.criar` | ✓ | ✓ | ✓ | | |
+| `registros.editar` | ✓ | ✓ | ✓ | | |
+| `registros.excluir` | ✓ | ✓ | | | |
+| `relatorios.ver` | ✓ | ✓ | | ✓ | |
+| `dados.exportar` | ✓ | ✓ | | | |
+| `dados.importar` | ✓ | ✓ | | | |
+| `financeiro.ver` | ✓ | ✓ | | | |
+| `usuarios.gerir` | ✓ | ✓ | | | |
+| `config.editar` | ✓ | | | | |
+
+![Permissões de um usuário](docs/img/permissoes-usuario.png)
+
+Na tela **Permissões** do painel dá para mudar a lista e os perfis de cada aplicação, sem afetar as outras, inclusive criar permissões próprias (ex.: `agenda.editar`), que aparecem como mais uma caixa no cadastro dos usuários dela.
+
+![Tela Permissões](docs/img/permissoes.png)
+
+Alguns detalhes:
+
+- Usuário novo começa sem nenhuma permissão.
+- Mudanças valem a partir do **próximo login** do usuário.
+- Mudar um perfil não altera os usuários já cadastrados: vale o que está marcado em cada um.
+- Renomear um código mantém a permissão nos usuários, mas a aplicação passa a receber o nome novo. Remover um código tira a permissão de todos.
+- `usuarios.gerir` e as demais são só códigos para a sua aplicação. Nenhuma dá acesso ao painel do Aut2x.
 
 ## API de administração
 
@@ -296,10 +343,12 @@ Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://seudomi
 | `PATCH /aplicacoes/{app}` | Altera ou desativa | `nome`, `descricao`, `cor`, `ativa` (true/false) |
 | `POST /aplicacoes/{app}/chave` | Gera nova chave (a antiga para na hora) | |
 | `DELETE /aplicacoes/{app}/chave` | Revoga a chave (logins passam a receber 403) | |
+| `GET /aplicacoes/{app}/permissoes` | Mostra as permissões e os perfis da aplicação, e a lista genérica em `modelo` | |
+| `PUT /aplicacoes/{app}/permissoes` | Substitui a lista inteira. O que ficar de fora é removido, inclusive dos usuários | `permissoes` (`[{"id", "codigo", "nome"}]`; mande o `id` para renomear), `perfis` (`[{"nome", "permissoes": [códigos]}]`) |
 | `GET /usuarios` | Lista usuários | `aplicacao`, `busca`, `ativo` (1/0), `pagina`, `por_pagina` (até 500) |
-| `POST /usuarios` | Cria usuário (201) | `aplicacao`, `usuario`, `senha`, opcional `ativo` |
+| `POST /usuarios` | Cria usuário (201) | `aplicacao`, `usuario`, `senha`, opcionais `ativo`, `permissoes` (lista de códigos) ou `perfil` (nome) |
 | `GET /usuarios/{id}` | Mostra um usuário | |
-| `PATCH /usuarios/{id}` | Troca senha, nome ou situação | `senha`, `usuario`, `ativo` |
+| `PATCH /usuarios/{id}` | Troca senha, nome, situação ou permissões | `senha`, `usuario`, `ativo`, `permissoes` (substitui a lista) ou `perfil` |
 | `DELETE /usuarios/{id}` | Exclui o usuário | |
 | `GET /logs` | Consulta os logs | `aplicacao`, `resultado` (1/0), `dias` (padrão 7), `busca` (usuário ou IP), `pagina`, `por_pagina` |
 | `GET /logs.csv` | Os mesmos logs em CSV (separador `;`) | mesmos filtros |
@@ -316,6 +365,10 @@ K="X-Aut2x-Admin-Key: $AUT2X_ADMIN_KEY"
 curl -X POST "$A/usuarios" -H "$K" -H 'Content-Type: application/json' \
   -d '{"aplicacao":"interpres","usuario":"maria.souza","senha":"uma-senha-forte"}'
 
+# trocar as permissões do usuário 12
+curl -X PATCH "$A/usuarios/12" -H "$K" -H 'Content-Type: application/json' \
+  -d '{"permissoes":["registros.ver","relatorios.ver"]}'
+
 # desativar usuário 12
 curl -X PATCH "$A/usuarios/12" -H "$K" -H 'Content-Type: application/json' -d '{"ativo":false}'
 
@@ -331,7 +384,7 @@ A gestão da própria chave de admin e das configurações (`/v1/admin/chave-adm
 
 1. Gere a chave de admin no painel.
 2. Guarde-a como segredo no ambiente do Claude Code (variável `AUT2X_ADMIN_KEY`), junto com o endereço (`AUT2X_URL`, ex.: `https://seudominio.com.br/aut2x`). Nunca cole a chave em arquivos do repositório, que é público.
-3. Peça pelo chat, por exemplo: "crie o usuário joao.lima no Interpres" ou "desative a maria.souza no AssessPro". O Claude usa a API acima.
+3. Peça pelo chat, por exemplo: "crie o usuário joao.lima no Interpres" "dê o perfil Leitor para a ana.lima" ou "desative a maria.souza no AssessPro". O Claude usa a API acima.
 
 Se a chave vazar, gere uma nova em **Configurações**: a anterior para de funcionar na hora.
 
@@ -375,10 +428,9 @@ A primeira versão (v1.0.0) foi um plugin WordPress. Ela foi substituída por es
 
 ## Roadmap
 
-1. **v2 (atual):** autenticação por aplicação, chaves de API, painel administrativo, logs e API de administração, em PHP puro.
-2. **Autorização:** códigos de permissão definidos por aplicação e atribuídos aos usuários, retornados na resposta do login.
-3. **Cadastro pelo próprio usuário**, protegido por captcha simples (soma).
-4. **Recuperação de senha.**
+1. **v2 (atual):** autenticação por aplicação, chaves de API, painel administrativo, logs, API de administração e autorização (permissões por usuário devolvidas no login), em PHP puro.
+2. **Cadastro pelo próprio usuário**, protegido por captcha simples (soma).
+3. **Recuperação de senha.**
 
 ## Identidade visual
 

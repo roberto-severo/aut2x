@@ -15,6 +15,7 @@ Este guia é para quem vai colocar o login do Aut2x dentro de uma aplicação, c
 - [Passo 6. Escrever a função que chama o Aut2x](#passo-6-escrever-a-função-que-chama-o-aut2x)
 - [Passo 7. Criar a tela de login e a sessão](#passo-7-criar-a-tela-de-login-e-a-sessão)
 - [Passo 8. Proteger as páginas e criar o "Sair"](#passo-8-proteger-as-páginas-e-criar-o-sair)
+- [Passo 8A. Usar as permissões do usuário](#passo-8a-usar-as-permissões-do-usuário)
 - [Passo 9. Testar todos os casos](#passo-9-testar-todos-os-casos)
 - [Passo 10. Conferir a segurança antes de publicar](#passo-10-conferir-a-segurança-antes-de-publicar)
 - [Apps desktop (macOS, Windows e Linux)](#apps-desktop-macos-windows-e-linux)
@@ -48,7 +49,9 @@ Cinco ideias para guardar:
 4. **O Aut2x não guarda sessão.** Ele só responde se a senha confere naquele momento. Manter o usuário logado (cookie, sessão, token) é trabalho da **sua** aplicação, e é isso que este guia ensina.
 5. **A chave nunca vai para o navegador.** Quem tiver a chave pode testar senhas dos seus usuários. Por isso a chamada ao Aut2x sai sempre do **servidor** da sua aplicação (PHP, Node.js, Python), nunca do JavaScript que roda na página. Apps instalados no computador (desktop) são um caso à parte: veja [Apps desktop](#apps-desktop-macos-windows-e-linux).
 
-O que a versão atual **não** faz: autorização (perfis e permissões), cadastro pelo próprio usuário, recuperação de senha e verificação em duas etapas. Quem cadastra e edita usuários é o administrador, pelo painel.
+Além de conferir a senha, o Aut2x devolve no login a lista de **permissões** que o administrador marcou para aquele usuário (ex.: `relatorios.ver`). O que cada uma libera na prática é decisão da **sua** aplicação: veja o [Passo 8A](#passo-8a-usar-as-permissões-do-usuário).
+
+O que a versão atual **não** faz: cadastro pelo próprio usuário, recuperação de senha e verificação em duas etapas. Quem cadastra e edita usuários é o administrador, pelo painel.
 
 ---
 
@@ -69,7 +72,7 @@ curl https://seu-dominio.com/aut2x/v1/status
 Resposta esperada:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.0.4","banco":"ok","schema":"1"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.0","banco":"ok","schema":"2"}
 ```
 
 Se aparecer isso, o Aut2x está funcionando e o banco de dados está conectado.
@@ -96,7 +99,8 @@ Ainda no painel:
 
 1. Abra **Usuários** e clique em **Novo usuário**.
 2. Escolha a **sua aplicação**, digite um nome de usuário (ex.: `maria.souza`; de 2 a 60 caracteres, letras sem acento, números e `. _ @ -`) e uma senha de 8 a 200 caracteres.
-3. Salve. O nome de usuário é guardado em minúsculas: `Maria.Souza` e `maria.souza` são o mesmo usuário.
+3. Em **Permissões**, escolha um perfil ou marque as caixas do que esse usuário pode fazer. Usuário novo começa sem nenhuma.
+4. Salve. O nome de usuário é guardado em minúsculas: `Maria.Souza` e `maria.souza` são o mesmo usuário.
 
 Dica: a tela **Testar API** do painel faz um login de teste sem precisar da chave, e mostra exemplos de código já com o endereço certo.
 
@@ -116,7 +120,7 @@ curl -X POST https://seu-dominio.com/aut2x/v1/login \
 Resposta quando tudo está certo (**HTTP 200**):
 
 ```json
-{"ok":true,"usuario":"maria.souza","aplicacao":"minha-loja","em":"2026-12-11T10:15:00Z"}
+{"ok":true,"usuario":"maria.souza","aplicacao":"minha-loja","permissoes":["registros.ver","relatorios.ver"],"em":"2026-12-11T10:15:00Z"}
 ```
 
 Agora erre a senha de propósito e veja a resposta (**HTTP 401**):
@@ -209,6 +213,7 @@ Todas as versões devolvem o mesmo formato:
 |---|---|
 | `ok` | `true` se o login foi aprovado |
 | `usuario` | nome do usuário normalizado (minúsculas), quando `ok` é `true` |
+| `permissoes` | lista de códigos do que o usuário pode fazer; vazia se ele não tem nenhuma ou se o login falhou |
 | `erro` | `credenciais_invalidas`, `muitas_tentativas`, `chave_invalida` ou `indisponivel` |
 | `status` | status HTTP recebido (0 se nem conectou) |
 
@@ -247,23 +252,23 @@ function aut2x_login(string $usuario, string $senha): array
 
     if ($corpo === false) {
         error_log('Aut2x inacessível: ' . curl_error($ch));
-        return ['ok' => false, 'erro' => 'indisponivel', 'usuario' => null, 'status' => 0];
+        return ['ok' => false, 'erro' => 'indisponivel', 'usuario' => null, 'permissoes' => [], 'status' => 0];
     }
     $dados = json_decode((string) $corpo, true);
     if (!is_array($dados)) {
-        return ['ok' => false, 'erro' => 'indisponivel', 'usuario' => null, 'status' => $status];
+        return ['ok' => false, 'erro' => 'indisponivel', 'usuario' => null, 'permissoes' => [], 'status' => $status];
     }
 
     // Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
     if ($status === 200 && ($dados['ok'] ?? false) === true) {
-        return ['ok' => true, 'erro' => null, 'usuario' => (string) $dados['usuario'], 'status' => 200];
+        return ['ok' => true, 'erro' => null, 'usuario' => (string) $dados['usuario'], 'permissoes' => (array) ($dados['permissoes'] ?? []), 'status' => 200];
     }
 
     $erro = is_string($dados['erro'] ?? null) ? $dados['erro'] : 'indisponivel';
     if ($status >= 500) {
         $erro = 'indisponivel';
     }
-    return ['ok' => false, 'erro' => $erro, 'usuario' => null, 'status' => $status];
+    return ['ok' => false, 'erro' => $erro, 'usuario' => null, 'permissoes' => [], 'status' => $status];
 }
 ```
 
@@ -286,23 +291,23 @@ export async function aut2xLogin(usuario, senha) {
       signal: AbortSignal.timeout(10_000),
     });
   } catch (e) {
-    return { ok: false, erro: 'indisponivel', usuario: null, status: 0 };
+    return { ok: false, erro: 'indisponivel', usuario: null, permissoes: [], status: 0 };
   }
 
   let dados = null;
   try {
     dados = await resp.json();
   } catch {
-    return { ok: false, erro: 'indisponivel', usuario: null, status: resp.status };
+    return { ok: false, erro: 'indisponivel', usuario: null, permissoes: [], status: resp.status };
   }
 
   // Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
   if (resp.status === 200 && dados?.ok === true) {
-    return { ok: true, erro: null, usuario: dados.usuario, status: 200 };
+    return { ok: true, erro: null, usuario: dados.usuario, permissoes: dados.permissoes ?? [], status: 200 };
   }
   let erro = typeof dados?.erro === 'string' ? dados.erro : 'indisponivel';
   if (resp.status >= 500) erro = 'indisponivel';
-  return { ok: false, erro, usuario: null, status: resp.status };
+  return { ok: false, erro, usuario: null, permissoes: [], status: resp.status };
 }
 ```
 
@@ -380,6 +385,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($r['ok']) {
         session_regenerate_id(true);
         $_SESSION['usuario'] = $r['usuario'];
+        $_SESSION['permissoes'] = $r['permissoes'];
         header('Location: ./');
         exit;
     }
@@ -401,6 +407,7 @@ app.post('/api/entrar', async (req, res) => {
   }
   req.session.regenerate(() => {
     req.session.usuario = r.usuario;
+    req.session.permissoes = r.permissoes;
     res.json({ ok: true, usuario: r.usuario });
   });
 });
@@ -429,6 +436,7 @@ def entrar():
         if r["ok"]:
             session.clear()
             session["usuario"] = r["usuario"]
+            session["permissoes"] = r["permissoes"]
             return redirect(url_for("inicio"))
         erro = aut2x_mensagem(r["erro"])
     return render_template_string(PAGINA, usuario=None, erro=erro, csrf=csrf_token())
@@ -477,6 +485,61 @@ Importante: como o Aut2x não guarda sessão, **desativar um usuário no painel 
 
 ---
 
+## Passo 8A. Usar as permissões do usuário
+
+Quando o login é aprovado, a resposta traz `permissoes`, a lista do que o administrador marcou para aquele usuário no painel:
+
+```json
+{"ok":true,"usuario":"maria.souza","aplicacao":"minha-loja","permissoes":["registros.ver","relatorios.ver"],"em":"..."}
+```
+
+O Aut2x só guarda e devolve os códigos. **O que cada um significa é a sua aplicação que decide**, conferindo se o código está na lista antes de executar a ação. Toda aplicação começa com esta lista genérica:
+
+| Código | Nome no painel |
+|---|---|
+| `registros.ver`, `registros.criar`, `registros.editar`, `registros.excluir` | Ver, criar, editar e excluir registros |
+| `relatorios.ver` | Ver relatórios |
+| `dados.exportar`, `dados.importar` | Exportar e importar dados |
+| `financeiro.ver` | Ver financeiro |
+| `usuarios.gerir` | Gerir usuários |
+| `config.editar` | Editar configurações |
+
+Em **Permissões**, no painel, o administrador pode trocar, tirar ou criar códigos só para a sua aplicação (ex.: `agenda.editar`).
+
+**1. Guarde a lista na sessão**, junto com o `usuario` (os exemplos do Passo 7 já fazem isso).
+
+**2. Confira no servidor, antes de cada ação:**
+
+```php
+// PHP
+function pode(string $codigo): bool {
+    return in_array($codigo, $_SESSION['permissoes'] ?? [], true);
+}
+if (!pode('registros.excluir')) { http_response_code(403); exit('Você não tem permissão para isto.'); }
+```
+
+```js
+// Node.js (Express)
+const exigirPermissao = (codigo) => (req, res, next) =>
+  (req.session.permissoes || []).includes(codigo) ? next() : res.status(403).json({ ok: false });
+app.delete('/api/registros/:id', exigirLogin, exigirPermissao('registros.excluir'), excluir);
+```
+
+```python
+# Python (Flask)
+if "registros.excluir" not in session.get("permissoes", []):
+    abort(403)
+```
+
+Cuidados:
+
+- **Na dúvida, negue.** Lista vazia ou código ausente quer dizer "não pode".
+- Esconder o botão na tela é bom, mas não protege: quem protege é a conferência no servidor.
+- Confira a **permissão**, nunca o nome do perfil. O perfil é só um atalho do painel para marcar caixas e não vem no login.
+- A lista é a do momento do login. Se o administrador mudar as permissões, a mudança vale **no próximo login** daquele usuário.
+
+---
+
 ## Passo 9. Testar todos os casos
 
 Antes de publicar, teste cada situação e confira se a sua tela reage como esperado:
@@ -488,6 +551,7 @@ Antes de publicar, teste cada situação e confira se a sua tela reage como espe
 | Senha errada | Qualquer senha errada | "Usuário ou senha incorretos." |
 | Usuário que não existe | Nome inventado | A **mesma** mensagem da senha errada |
 | Usuário inativo | Desative no painel e tente entrar | A mesma mensagem da senha errada |
+| Sem permissão | Desmarque uma permissão no painel, saia e entre de novo | A ação correspondente é recusada, mesmo chamando o endereço direto |
 | Bloqueio | Erre a senha 11 vezes seguidas | "Muitas tentativas…" (dura 15 minutos) |
 | Chave errada | Troque 1 caractere de `AUT2X_KEY` | "Não foi possível entrar agora." e uma linha no log do seu servidor |
 | Aut2x fora do ar | Aponte `AUT2X_URL` para um endereço inexistente | "Não foi possível entrar agora." e **ninguém entra** |
@@ -503,6 +567,7 @@ No painel do Aut2x, a tela **Logs** mostra cada tentativa com o **motivo real** 
 - [ ] Nenhum JavaScript de navegador chama o Aut2x diretamente.
 - [ ] O Aut2x e a sua aplicação usam **HTTPS** (senha nunca trafega em `http://`).
 - [ ] O login só é aprovado com HTTP 200 **e** `"ok": true`. Erro de rede ou tempo esgotado **bloqueia** a entrada.
+- [ ] Cada ação restrita confere a permissão **no servidor**, e não só na tela.
 - [ ] Depois do login aprovado, o id da sessão é regenerado.
 - [ ] Cookie de sessão com `HttpOnly`, `SameSite=Lax` (ou `Strict`) e `Secure` em produção.
 - [ ] Formulários de login e sair têm proteção CSRF.
@@ -690,13 +755,13 @@ struct Aut2xCliente {
         }
         guard let http = resposta as? HTTPURLResponse else { return .recusado(.indisponivel) }
 
-        struct Corpo: Decodable { let ok: Bool?; let usuario: String?; let erro: String? }
+        struct Corpo: Decodable { let ok: Bool?; let usuario: String?; let permissoes: [String]?; let erro: String? }
         guard let corpo = try? JSONDecoder().decode(Corpo.self, from: dados) else {
             return .recusado(.indisponivel)
         }
         // Só aprova com HTTP 200 e "ok": true.
         if http.statusCode == 200, corpo.ok == true, let nome = corpo.usuario {
-            return .aprovado(usuario: nome)
+            return .aprovado(usuario: nome, permissoes: corpo.permissoes ?? [])
         }
         if http.statusCode >= 500 { return .recusado(.indisponivel) }
         return .recusado(Aut2xErro(rawValue: corpo.erro ?? "") ?? .indisponivel)
@@ -704,7 +769,7 @@ struct Aut2xCliente {
 }
 ```
 
-`Aut2xResultado` é `.aprovado(usuario:)` ou `.recusado(Aut2xErro)`, e cada `Aut2xErro` já tem a `mensagem` para mostrar na tela (a mesma tabela do [Passo 7](#passo-7-criar-a-tela-de-login-e-a-sessão)).
+`Aut2xResultado` é `.aprovado(usuario:permissoes:)` ou `.recusado(Aut2xErro)`, e cada `Aut2xErro` já tem a `mensagem` para mostrar na tela (a mesma tabela do [Passo 7](#passo-7-criar-a-tela-de-login-e-a-sessão)).
 
 ### Passo S4. Guardar o endereço e a chave no Keychain
 
@@ -728,7 +793,7 @@ Quem usa o app cola a chave uma vez, na tela de configuração. Assim, a chave n
 
 ### Passo S5. Guardar o estado de login e montar as telas
 
-A classe `Sessao` (`@MainActor`, `ObservableObject`) publica três coisas que as telas observam: `config` (se já foi configurado), `usuario` (quem está logado, só em memória) e `mensagem` (o erro para mostrar).
+A classe `Sessao` (`@MainActor`, `ObservableObject`) publica quatro coisas que as telas observam: `config` (se já foi configurado), `usuario` (quem está logado, só em memória), `permissoes` (o que ele pode fazer; confira com `sessao.pode("relatorios.ver")`) e `mensagem` (o erro para mostrar).
 
 ```swift
 func entrar(usuario: String, senha: String) async {
@@ -736,8 +801,9 @@ func entrar(usuario: String, senha: String) async {
     entrando = true
     defer { entrando = false }
     switch await Aut2xCliente(config: config).login(usuario: usuario, senha: senha) {
-    case .aprovado(let normalizado):
+    case .aprovado(let normalizado, let permissoes):
         self.usuario = normalizado
+        self.permissoes = permissoes
         mensagem = nil
     case .recusado(let erro):
         mensagem = erro.mensagem
@@ -747,7 +813,7 @@ func entrar(usuario: String, senha: String) async {
     }
 }
 
-func sair() { usuario = nil }   // o Aut2x não guarda sessão
+func sair() { usuario = nil; permissoes = [] }   // o Aut2x não guarda sessão
 ```
 
 A tela raiz escolhe o que mostrar:
@@ -867,7 +933,7 @@ Se o servidor do Aut2x não tiver reescrita de URL (`mod_rewrite`), o mesmo ende
 Confere se o Aut2x está no ar e conectado ao banco. Não precisa de chave. Útil para monitoramento.
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.0.4","banco":"ok","schema":"1"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.0","banco":"ok","schema":"2"}
 ```
 
 ### `POST /v1/login`
@@ -893,7 +959,7 @@ Também aceita formulário: `usuario=maria.souza&senha=a-senha`. Espaços antes 
 
 | Situação | Status | Corpo |
 |---|---|---|
-| Login aprovado | `200` | `{"ok":true,"usuario":"maria.souza","aplicacao":"minha-loja","em":"2026-12-11T10:15:00Z"}` |
+| Login aprovado | `200` | `{"ok":true,"usuario":"maria.souza","aplicacao":"minha-loja","permissoes":["registros.ver","relatorios.ver"],"em":"2026-12-11T10:15:00Z"}` |
 | Usuário ou senha incorretos, usuário inexistente ou inativo, campo em branco | `401` | `{"ok":false,"erro":"credenciais_invalidas"}` |
 | Chave ausente, errada ou revogada, ou aplicação desativada | `403` | `{"ok":false,"erro":"chave_invalida"}` |
 | Muitas falhas seguidas do mesmo usuário na mesma aplicação | `429` | `{"ok":false,"erro":"muitas_tentativas"}` |
@@ -909,6 +975,7 @@ Campos da resposta de sucesso:
 | `ok` | booleano | Sempre `true` |
 | `usuario` | texto | Nome do usuário como está cadastrado (minúsculas). Use este, e não o que foi digitado. |
 | `aplicacao` | texto | Identificador da aplicação dona da chave |
+| `permissoes` | lista de textos | Códigos do que o administrador liberou para o usuário, por exemplo `["registros.ver"]`. Lista vazia (`[]`) se nenhuma foi marcada. Só vem quando o login é aprovado. Campo novo da v2.1.0. |
 | `em` | texto | Data e hora do login, em UTC (ISO 8601) |
 
 **Limites contra força bruta**
@@ -933,6 +1000,8 @@ Para criar, alterar e desativar usuários por código (sem abrir o painel), exis
 | `405 metodo_nao_permitido` | Chamada feita com GET | O login é sempre `POST`. |
 | `400 json_invalido` | Corpo montado à mão com erro | Use `json_encode`, `JSON.stringify` ou `json=` do requests. |
 | Página HTML em vez de JSON, ou `301` | `http://` em vez de `https://`, ou URL do painel | Use o endereço `https://` exato, terminando em `/v1/login`. |
+| `permissoes` vem vazia | Nenhuma caixa marcada para o usuário (é assim que todo usuário começa) | No painel, em **Usuários**, clique em **Permissões** na linha dele e marque. Depois entre de novo. |
+| `permissoes` não vem na resposta | Aut2x anterior à v2.1.0 | Avise o administrador para atualizar (veja `versao` em `/v1/status`). |
 | Erro de CORS no navegador | O JavaScript da página está chamando o Aut2x direto | **Não faça isso.** Chame o servidor da sua aplicação, que chama o Aut2x. |
 | `500 nao_configurado` ou `nao_instalado` | Instalação do Aut2x incompleta | Avise o administrador (veja a instalação no [README](../README.md)). |
 | Tempo esgotado | Aut2x lento ou fora do ar, firewall | Teste `GET /v1/status` a partir do servidor da sua aplicação. |
@@ -941,7 +1010,7 @@ Para criar, alterar e desativar usuários por código (sem abrir o painel), exis
 
 ## Exemplos completos
 
-A pasta [`exemplos/`](exemplos/) tem uma aplicação mínima, funcionando, em cada linguagem: tela de login, sessão, página protegida e botão Sair. Os exemplos de PHP, Node.js e Python foram testados contra o Aut2x v2.0.3.
+A pasta [`exemplos/`](exemplos/) tem uma aplicação mínima, funcionando, em cada linguagem: tela de login, sessão, página protegida e botão Sair. Os exemplos de PHP, Node.js e Python foram testados contra o Aut2x v2.1.0.
 
 ### PHP puro ([`exemplos/php/`](exemplos/php/))
 
@@ -961,7 +1030,7 @@ AUT2X_URL=https://seu-dominio.com/aut2x AUT2X_KEY=a2x_... php -S localhost:8000
 | Arquivo | O que faz |
 |---|---|
 | [`aut2x.js`](exemplos/node/aut2x.js) | Funções `aut2xLogin()` e `aut2xMensagem()` (sem dependências) |
-| [`server.js`](exemplos/node/server.js) | Servidor Express com `/api/entrar`, `/api/eu`, `/api/sair` e uma rota protegida |
+| [`server.js`](exemplos/node/server.js) | Servidor Express com `/api/entrar`, `/api/eu`, `/api/sair`, uma rota protegida e uma que exige permissão |
 | [`public/index.html`](exemplos/node/public/index.html) | Página do navegador, que só conversa com o próprio servidor |
 
 ```sh
@@ -999,4 +1068,4 @@ cd documentacao/exemplos/swift
 swift run
 ```
 
-O `Aut2xCliente.swift` foi compilado (Swift 6) e testado contra o Aut2x v2.0.3. As telas e o Keychain dependem do macOS e foram revisados, mas não executados num Mac.
+O `Aut2xCliente.swift` foi compilado (Swift 6) e testado contra o Aut2x v2.1.0. As telas e o Keychain dependem do macOS e foram revisados, mas não executados num Mac.
