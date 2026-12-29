@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const BASE = window.AUT2X_API;
-const VERSAO = window.AUT2X_VERSAO || '2.1.1';
+const VERSAO = window.AUT2X_VERSAO || '2.1.2';
 const DEMO = { admin: 'roberto', senha: 'previa-aut2x', codigo: 'codigo-da-previa', senhaUsuarios: 'aut2x2026' };
 const LIMITE_JANELA = 15 * 60e3;
 
@@ -52,13 +52,13 @@ for (const a of st.apps) {
 	for (const [i, u] of nomes.entries()) st.usuarios.push({ id: ++st.seq.usu, app_id: a.id, usuario: u, senha: DEMO.senhaUsuarios, ativo: a.ativa && i !== 3, criado_em: iso(Date.parse(a.criada_em) + (5 + rnd() * 30) * 864e5), ultimo_acesso: null });
 }
 
-/* lista genérica (espelha Aut2x_Permissoes::GENERICAS) e um exemplo de lista própria no Interpres */
+/* lista genérica (espelha Aut2x_Permissoes::GENERICAS) um exemplo de lista própria no Interpres; o Portal Legado não usa autorização */
 const GENERICAS = [['registros.ver', 'Ver registros'], ['registros.criar', 'Criar registros'], ['registros.editar', 'Editar registros'], ['registros.excluir', 'Excluir registros'], ['relatorios.ver', 'Ver relatórios'], ['dados.exportar', 'Exportar dados'], ['dados.importar', 'Importar dados'], ['financeiro.ver', 'Ver financeiro'], ['usuarios.gerir', 'Gerir usuários'], ['config.editar', 'Editar configurações']];
 const INTERPRES = [['traduzir', 'Traduzir ao vivo'], ['audio_mac', 'Usar o áudio do Mac'], ['legendas_plateia', 'Legendas para a plateia'], ['transcricao.salvar', 'Salvar transcrição'], ['config.editar', 'Editar configurações']];
 st.seq.perm = 0;
 const montar = linhas => linhas.map(([codigo, nome]) => ({ id: ++st.seq.perm, codigo, nome }));
 for (const a of st.apps) {
-	a.permissoes = montar(a.slug === 'interpres' ? INTERPRES : GENERICAS);
+	a.permissoes = montar(a.slug === 'interpres' ? INTERPRES : a.slug === 'portal-legado' ? [] : GENERICAS);
 	st.usuarios.filter(u => u.app_id === a.id).forEach((u, i) => { const n = a.permissoes.length, c = a.permissoes.map(p => p.codigo); u.permissoes = i === 0 ? c : i === 5 ? [] : c.filter((x, k) => k === 0 || (k + i) % 3 === 0 && k < n - 1); });
 }
 
@@ -274,7 +274,7 @@ function rotear(metodo, caminho, q, corpo, csrf) {
 
 	if (p[0] === 'testar' && metodo === 'POST') {
 		const a = exigirApp(corpo.aplicacao || ''), x = autenticar(a, corpo.usuario, corpo.senha, 'teste');
-		const resposta = x.status === 200 ? { ok: true, usuario: x.usuario.usuario, aplicacao: a.slug, permissoes: x.usuario.permissoes, em: iso(agora()) } : { ok: false, erro: x.erro };
+		const resposta = x.status === 200 ? { ok: true, usuario: x.usuario.usuario, aplicacao: a.slug, ...(a.permissoes.length ? { permissoes: x.usuario.permissoes } : {}), em: iso(agora()) } : { ok: false, erro: x.erro };
 		return [200, { status: x.status, resposta, motivo_no_log: x.motivo }];
 	}
 

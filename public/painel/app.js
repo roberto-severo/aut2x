@@ -178,9 +178,9 @@ const chips = (el, atual, todos, on) => {
 /* uma caixa por permissão da aplicação */
 const appDe = slug => apps.find(a => a.slug === slug) || {};
 const permsHtml = (a, marcadas) => (a.permissoes || []).length ? `<fieldset class="perms"><legend>Permissões</legend>${a.permissoes.map(p => `<label class="chk"><input type="checkbox" name="perm" value="${esc(p.codigo)}" ${marcadas.includes(p.codigo) ? 'checked' : ''}><span>${esc(p.nome || p.codigo)}${p.nome ? `<small>${esc(p.codigo)}</small>` : ''}</span></label>`).join('')}</fieldset>`
-	: `<p class="hint">${esc(a.nome || 'Esta aplicação')} ainda não tem permissões cadastradas. <a href="#permissoes" data-perms="${esc(a.slug)}">Definir permissões</a></p>`;
+	: `<p class="hint">${esc(a.nome || 'Esta aplicação')} não usa autorização. <a href="#permissoes" data-perms="${esc(a.slug)}">Definir permissões</a></p>`;
 const permsMarcadas = () => [...mb.querySelectorAll('[name=perm]:checked')].map(c => c.value);
-const permsResumo = u => { const n = (u.permissoes || []).length, t = (appDe(u.aplicacao).permissoes || []).length; return n ? `<span class="tag am" title="${esc(u.permissoes.join(', '))}">${nf(n)} de ${nf(t)}</span>` : '<span class="hint">Nenhuma</span>'; };
+const permsResumo = u => { const n = (u.permissoes || []).length, t = (appDe(u.aplicacao).permissoes || []).length; return n ? `<span class="tag am" title="${esc(u.permissoes.join(', '))}">${nf(n)} de ${nf(t)}</span>` : `<span class="hint">${t ? 'Nenhuma' : 'Não usa'}</span>`; };
 document.addEventListener('click', e => { const a = e.target.closest('[data-perms]'); if (a) { e.preventDefault(); closeM(); abrirPerms(a.dataset.perms); } });
 async function rUsers() {
 	chips($('#uchips'), uf.app, 'Todas as aplicações', c => { uf.app = c; uf.pag = 1; rUsers(); });
@@ -258,7 +258,7 @@ function rPerms() {
 function desenharPerms() {
 	const a = appDe(pd.app);
 	if (!pd.linhas.length && !pd.sujo) {
-		$('#pbox').innerHTML = `<div class="card empty"><h2>${esc(a.nome)} ainda não tem permissões</h2><p>Volte para a lista genérica, com as permissões mais comuns, ou monte a lista do zero.</p><div class="acts" style="justify-content:center"><button class="btn pri" data-p="modelo">Usar a lista genérica</button><button class="btn" data-p="linha">Começar do zero</button></div></div>`;
+		$('#pbox').innerHTML = `<div class="card empty"><h2>${esc(a.nome)} não usa autorização</h2><p>O login dela só confere usuário e senha, e a resposta não traz lista de permissões. Se quiser usar, comece pela lista genérica ou monte a sua. A chave da aplicação não muda.</p><div class="acts" style="justify-content:center"><button class="btn pri" data-p="modelo">Usar a lista genérica</button><button class="btn" data-p="linha">Começar do zero</button></div></div>`;
 		return;
 	}
 	$('#pbox').innerHTML = `<div class="tw"><table class="pm"><thead><tr><th>Código</th><th>Nome no painel</th><th></th></tr></thead><tbody>${pd.linhas.map((l, i) => `<tr><td><input class="mono" value="${esc(l.codigo)}" maxlength="60" data-l="${i}" data-k="codigo" aria-label="Código da permissão ${i + 1}" placeholder="recurso.acao" spellcheck="false" autocapitalize="none"></td><td><input value="${esc(l.nome)}" maxlength="100" data-l="${i}" data-k="nome" aria-label="Nome da permissão ${i + 1}" placeholder="ex.: Ver agenda"></td><td class="c"><button class="x" data-p="tira" data-i="${i}" aria-label="Remover a permissão ${esc(l.codigo)}" title="Remover permissão">×</button></td></tr>`).join('')}</tbody></table></div>

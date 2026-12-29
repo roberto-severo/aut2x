@@ -81,7 +81,6 @@ class Aut2x_Db {
 	public static function migrar() {
 		if ( (int) self::opcao( 'versao_schema', 0 ) < self::SCHEMA ) {
 			self::instalar_schema();
-			Aut2x_Permissoes::semear_apps_antigas();
 			self::salvar_opcao( 'versao_schema', self::SCHEMA );
 		}
 	}

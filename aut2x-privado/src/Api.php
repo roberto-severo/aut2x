@@ -228,13 +228,13 @@ class Aut2x_Api {
 	}
 
 	private static function corpo_aprovado( $app, $usuario ) {
-		return array(
-			'ok'         => true,
-			'usuario'    => $usuario->usuario,
-			'aplicacao'  => $app->slug,
-			'permissoes' => Aut2x_Permissoes::de_usuario( $usuario->id ),
-			'em'         => gmdate( 'Y-m-d\TH:i:s\Z' ),
-		);
+		$corpo = array( 'ok' => true, 'usuario' => $usuario->usuario, 'aplicacao' => $app->slug );
+		// Só para aplicações que usam autorização. As demais recebem a mesma resposta de sempre.
+		if ( Aut2x_Permissoes::catalogo( $app->id ) ) {
+			$corpo['permissoes'] = Aut2x_Permissoes::de_usuario( $usuario->id );
+		}
+		$corpo['em'] = gmdate( 'Y-m-d\TH:i:s\Z' );
+		return $corpo;
 	}
 
 	/* ---------------------------------------------------------------- painel */
