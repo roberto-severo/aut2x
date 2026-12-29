@@ -1,13 +1,14 @@
 <?php
 /**
  * Autorização: catálogo de permissões de cada aplicação e o que está marcado em cada usuário.
+ * Aplicação sem catálogo não usa autorização: o login dela responde sem o campo "permissoes".
  * O Aut2x só guarda e devolve os códigos; o que cada um libera é decisão da aplicação.
  */
 class Aut2x_Permissoes {
 
 	const MAX_PERMISSOES = 100;
 
-	/** Lista genérica com que toda aplicação começa: código => nome. Editável no painel. */
+	/** Lista genérica com que toda aplicação nova começa: código => nome. Editável no painel. */
 	const GENERICAS = array(
 		'registros.ver'     => 'Ver registros',
 		'registros.criar'   => 'Criar registros',
@@ -30,14 +31,6 @@ class Aut2x_Permissoes {
 			$lista[] = array( 'codigo' => $codigo, 'nome' => $nome );
 		}
 		return $lista;
-	}
-
-	/** Atualização da v2.0: dá a lista genérica às aplicações que já existiam. Ninguém ganha permissão com isso. */
-	public static function semear_apps_antigas() {
-		$sql = 'SELECT a.id FROM a2x_apps a WHERE NOT EXISTS (SELECT 1 FROM a2x_permissoes p WHERE p.app_id = a.id)';
-		foreach ( Aut2x_Db::todos( $sql ) as $a ) {
-			self::salvar_catalogo( $a->id, array( 'permissoes' => self::modelo() ) );
-		}
 	}
 
 	/** Permissões que existem na aplicação: [{id, codigo, nome}]. */

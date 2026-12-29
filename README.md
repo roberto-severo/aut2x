@@ -197,7 +197,7 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.1","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.2","banco":"ok","schema":"2"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
@@ -244,7 +244,7 @@ Atualize primeiro a parte privada e depois a pública, porque o painel novo depe
 - **Parte pública:** com a opção A, abra **Avançado › Git** no hPanel e clique em **Implantar**. Com a opção B, envie de novo o conteúdo da pasta `public` do zip novo para `public_html/aut2x`.
 - **Parte privada:** baixe o zip novo, extraia na raiz da conta (como no passo 3) e confirme a substituição dos arquivos. O seu `config.php` não é afetado, porque o zip não traz esse arquivo. Apague a pasta `public` extraída se usa a opção A.
 - **Banco de dados:** não precisa fazer nada. No primeiro acesso depois da atualização, o Aut2x cria sozinho as tabelas que faltam, sem alterar as existentes.
-- **Da v2.0 para a v2.1 (permissões):** as aplicações que já existem recebem a lista genérica, e os usuários continuam entrando normalmente, com `"permissoes": []` até você marcar as deles. As aplicações que já usam o login não precisam mudar nada.
+- **Da v2.0 para a v2.1 (permissões):** as aplicações que já existem ficam **sem autorização**. Mantêm a mesma chave, os mesmos usuários e a mesma resposta de login, sem o campo `permissoes`, e não precisam mudar nada. Para usar autorização em uma delas, abra **Permissões** no painel, clique em **Usar a lista genérica** e salve.
 
 ## API de login (usada pelas aplicações)
 
@@ -299,7 +299,9 @@ A chave da aplicação deve ficar **no servidor** (arquivo de configuração for
 2. A aplicação chama o login. Se usuário e senha estiverem corretos, a resposta traz o array `permissoes`. Se o login falhar, não traz permissão nenhuma.
 3. A aplicação confere se o código está no array antes de executar cada ação. O Aut2x não sabe nem impõe o que cada código significa.
 
-Toda aplicação começa com esta lista genérica:
+A autorização é opcional por aplicação. Se a lista de permissões da aplicação estiver vazia, o login dela só confere usuário e senha, e a resposta não traz o campo `permissoes`. É o caso das aplicações cadastradas antes da v2.1.
+
+Toda aplicação nova começa com esta lista genérica:
 
 | Código | Nome no painel |
 |---|---|

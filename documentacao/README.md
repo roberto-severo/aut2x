@@ -72,7 +72,7 @@ curl https://seu-dominio.com/aut2x/v1/status
 Resposta esperada:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.1","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.2","banco":"ok","schema":"2"}
 ```
 
 Se aparecer isso, o Aut2x está funcionando e o banco de dados está conectado.
@@ -493,7 +493,7 @@ Quando o login é aprovado, a resposta traz `permissoes`, a lista do que o admin
 {"ok":true,"usuario":"maria.souza","aplicacao":"minha-loja","permissoes":["registros.ver","relatorios.ver"],"em":"..."}
 ```
 
-O Aut2x só guarda e devolve os códigos. **O que cada um significa é a sua aplicação que decide**, conferindo se o código está na lista antes de executar a ação. Toda aplicação começa com esta lista genérica:
+O Aut2x só guarda e devolve os códigos. **O que cada um significa é a sua aplicação que decide**, conferindo se o código está na lista antes de executar a ação. Toda aplicação nova começa com esta lista genérica:
 
 | Código | Nome no painel |
 |---|---|
@@ -533,6 +533,7 @@ if "registros.excluir" not in session.get("permissoes", []):
 
 Cuidados:
 
+- **É opcional.** Se a sua aplicação só precisa do login, ignore este passo. Quando a lista dela está vazia no painel, a resposta nem traz o campo `permissoes`.
 - **Na dúvida, negue.** Lista vazia ou código ausente quer dizer "não pode".
 - Esconder o botão na tela é bom, mas não protege: quem protege é a conferência no servidor.
 - A lista é a do momento do login. Se o administrador mudar as permissões, a mudança vale **no próximo login** daquele usuário.
@@ -932,7 +933,7 @@ Se o servidor do Aut2x não tiver reescrita de URL (`mod_rewrite`), o mesmo ende
 Confere se o Aut2x está no ar e conectado ao banco. Não precisa de chave. Útil para monitoramento.
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.1","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.2","banco":"ok","schema":"2"}
 ```
 
 ### `POST /v1/login`
@@ -974,7 +975,7 @@ Campos da resposta de sucesso:
 | `ok` | booleano | Sempre `true` |
 | `usuario` | texto | Nome do usuário como está cadastrado (minúsculas). Use este, e não o que foi digitado. |
 | `aplicacao` | texto | Identificador da aplicação dona da chave |
-| `permissoes` | lista de textos | Códigos do que o administrador liberou para o usuário, por exemplo `["registros.ver"]`. Lista vazia (`[]`) se nenhuma foi marcada. Só vem quando o login é aprovado. Campo novo da v2.1.0. |
+| `permissoes` | lista de textos | Códigos do que o administrador liberou para o usuário, por exemplo `["registros.ver"]`. Lista vazia (`[]`) se nenhuma foi marcada. Só vem quando o login é aprovado. O campo **não vem** se a aplicação não usa autorização (lista de permissões vazia no painel). |
 | `em` | texto | Data e hora do login, em UTC (ISO 8601) |
 
 **Limites contra força bruta**
@@ -1000,7 +1001,7 @@ Para criar, alterar e desativar usuários por código (sem abrir o painel), exis
 | `400 json_invalido` | Corpo montado à mão com erro | Use `json_encode`, `JSON.stringify` ou `json=` do requests. |
 | Página HTML em vez de JSON, ou `301` | `http://` em vez de `https://`, ou URL do painel | Use o endereço `https://` exato, terminando em `/v1/login`. |
 | `permissoes` vem vazia | Nenhuma caixa marcada para o usuário (é assim que todo usuário começa) | No painel, em **Usuários**, clique em **Permissões** na linha dele e marque. Depois entre de novo. |
-| `permissoes` não vem na resposta | Aut2x anterior à v2.1.0 | Avise o administrador para atualizar (veja `versao` em `/v1/status`). |
+| `permissoes` não vem na resposta | A aplicação não usa autorização (caso das cadastradas antes da v2.1) | Se quiser usar, o administrador abre **Permissões** no painel, clica em **Usar a lista genérica** e salva. |
 | Erro de CORS no navegador | O JavaScript da página está chamando o Aut2x direto | **Não faça isso.** Chame o servidor da sua aplicação, que chama o Aut2x. |
 | `500 nao_configurado` ou `nao_instalado` | Instalação do Aut2x incompleta | Avise o administrador (veja a instalação no [README](../README.md)). |
 | Tempo esgotado | Aut2x lento ou fora do ar, firewall | Teste `GET /v1/status` a partir do servidor da sua aplicação. |
