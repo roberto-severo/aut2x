@@ -40,6 +40,7 @@
   <div class="grid">
    <div class="card"><h3>Chave por aplicação</h3><p>Cada aplicação recebe a sua chave de API, enviada no cabeçalho <code>X-Aut2x-Key</code>. A chave aparece uma única vez e o servidor guarda só o hash.</p></div>
    <div class="card"><h3>Usuários por aplicação</h3><p>Nome de usuário e senha únicos dentro de cada aplicação. O mesmo nome pode existir em aplicações diferentes, com senhas independentes.</p></div>
+   <div class="card"><h3>Permissões por usuário</h3><p>O administrador marca o que cada usuário pode fazer, e o login aprovado devolve a lista em <code>permissoes</code>. O que cada uma libera é a sua aplicação que decide.</p></div>
    <div class="card"><h3>Logs de acesso</h3><p>Toda tentativa de login fica registrada, com visualização geral e por aplicação, incluindo o motivo real de cada falha.</p></div>
    <div class="card"><h3>Qualquer linguagem</h3><p>PHP, JavaScript, Python ou o que vier: basta fazer um <code>POST</code> com JSON e ler a resposta.</p></div>
   </div>
@@ -56,7 +57,7 @@ Content-Type: application/json
   <table>
    <thead><tr><th>Situação</th><th>Status</th><th>Resposta</th></tr></thead>
    <tbody>
-    <tr><td>Credenciais corretas</td><td><code>200</code></td><td><code>{ "ok": true, "usuario": "maria", "aplicacao": "interpres", "em": "…" }</code></td></tr>
+    <tr><td>Credenciais corretas</td><td><code>200</code></td><td><code>{ "ok": true, "usuario": "maria", "aplicacao": "interpres", "permissoes": ["registros.ver"], "em": "…" }</code></td></tr>
     <tr><td>Chave ausente ou inválida</td><td><code>403</code></td><td><code>{ "ok": false, "erro": "chave_invalida" }</code></td></tr>
     <tr><td>Usuário ou senha incorretos</td><td><code>401</code></td><td><code>{ "ok": false, "erro": "credenciais_invalidas" }</code><br><span style="color:var(--mut);font-size:14px">Mensagem genérica de propósito. O motivo real fica só no log.</span></td></tr>
     <tr><td>Muitas falhas seguidas do mesmo usuário</td><td><code>429</code></td><td><code>{ "ok": false, "erro": "muitas_tentativas" }</code></td></tr>
@@ -101,7 +102,7 @@ ok = r.json().get("ok", False)</pre>
   <h2>Roadmap</h2>
   <ol class="rm">
    <li><b>v1:</b> autenticação por aplicação, chaves de API, painel administrativo e logs.</li>
-   <li><b>Autorização:</b> códigos de permissão definidos por aplicação e retornados no login.</li>
+   <li><b>v2.1 (atual):</b> autorização, com permissões marcadas por usuário e devolvidas no login.</li>
    <li><b>Cadastro pelo próprio usuário</b>, protegido por captcha simples.</li>
    <li><b>Recuperação de senha.</b></li>
   </ol>

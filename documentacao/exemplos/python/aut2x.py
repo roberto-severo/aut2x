@@ -18,8 +18,9 @@ log = logging.getLogger("aut2x")
 def aut2x_login(usuario: str, senha: str) -> dict:
     """Confere usuário e senha no Aut2x.
 
-    Retorna {"ok": bool, "erro": str | None, "usuario": str | None, "status": int}.
-      ok=True  -> login aprovado; "usuario" traz o nome normalizado (minúsculas).
+    Retorna {"ok": bool, "erro": str | None, "usuario": str | None, "permissoes": list, "status": int}.
+      ok=True  -> login aprovado; "usuario" traz o nome normalizado (minúsculas) e
+                  "permissoes", o que o administrador liberou para ele (pode ser vazia).
       ok=False -> "erro": credenciais_invalidas, muitas_tentativas,
                   chave_invalida (configuração da SUA aplicação) ou indisponivel.
     """
@@ -37,17 +38,17 @@ def aut2x_login(usuario: str, senha: str) -> dict:
         )
     except requests.RequestException as e:
         log.error("Aut2x inacessível: %s", e)
-        return {"ok": False, "erro": "indisponivel", "usuario": None, "status": 0}
+        return {"ok": False, "erro": "indisponivel", "usuario": None, "permissoes": [], "status": 0}
 
     try:
         dados = resp.json()
     except ValueError:
         log.error("Aut2x respondeu algo que não é JSON (HTTP %s).", resp.status_code)
-        return {"ok": False, "erro": "indisponivel", "usuario": None, "status": resp.status_code}
+        return {"ok": False, "erro": "indisponivel", "usuario": None, "permissoes": [], "status": resp.status_code}
 
     # Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
     if resp.status_code == 200 and isinstance(dados, dict) and dados.get("ok") is True:
-        return {"ok": True, "erro": None, "usuario": dados["usuario"], "status": 200}
+        return {"ok": True, "erro": None, "usuario": dados["usuario"], "permissoes": dados.get("permissoes") or [], "status": 200}
 
     erro = dados.get("erro") if isinstance(dados, dict) and isinstance(dados.get("erro"), str) else "indisponivel"
     if resp.status_code >= 500:
@@ -58,7 +59,7 @@ def aut2x_login(usuario: str, senha: str) -> dict:
             erro,
             resp.status_code,
         )
-    return {"ok": False, "erro": erro, "usuario": None, "status": resp.status_code}
+    return {"ok": False, "erro": erro, "usuario": None, "permissoes": [], "status": resp.status_code}
 
 
 def aut2x_mensagem(erro):

@@ -1,6 +1,9 @@
 <?php
 /** Acesso ao MySQL/MariaDB via PDO, sempre com consultas preparadas. */
 class Aut2x_Db {
+	/** Versão do schema.sql. Ao mudar o banco, aumente aqui e no INSERT do schema.sql. */
+	const SCHEMA = 2;
+
 	private static $pdo;
 
 	public static function pdo() {
@@ -69,6 +72,36 @@ class Aut2x_Db {
 			}
 		}
 		self::$opcoes = null;
+	}
+
+	/**
+	 * Banco de uma versão anterior: cria as tabelas novas sem tocar nas existentes.
+	 * O schema.sql só tem CREATE TABLE IF NOT EXISTS e INSERT IGNORE, então repetir não apaga nada.
+	 */
+	public static function migrar() {
+		if ( (int) self::opcao( 'versao_schema', 0 ) < self::SCHEMA ) {
+			self::instalar_schema();
+			Aut2x_Permissoes::semear_apps_antigas();
+			self::salvar_opcao( 'versao_schema', self::SCHEMA );
+		}
+	}
+
+	/** Executa tudo ou nada. Aceita chamadas aninhadas (vale a transação de fora). */
+	public static function transacao( $funcao ) {
+		if ( self::pdo()->inTransaction() ) {
+			return $funcao();
+		}
+		self::pdo()->beginTransaction();
+		try {
+			$r = $funcao();
+			self::pdo()->commit();
+			return $r;
+		} catch ( Throwable $e ) {
+			if ( self::pdo()->inTransaction() ) {
+				self::pdo()->rollBack();
+			}
+			throw $e;
+		}
 	}
 
 	/* opções (tabela a2x_opcoes) */

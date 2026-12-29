@@ -4,7 +4,7 @@
  * Esta pasta (aut2x-privado) deve ficar FORA da pasta pública do site.
  */
 
-define( 'AUT2X_VERSAO', '2.0.4' );
+define( 'AUT2X_VERSAO', '2.1.0' );
 define( 'AUT2X_PRIVADO', __DIR__ );
 
 if ( ! is_file( __DIR__ . '/config.php' ) ) {
@@ -19,6 +19,7 @@ $GLOBALS['AUT2X_CONFIG'] = require __DIR__ . '/config.php';
 require __DIR__ . '/src/Erro.php';
 require __DIR__ . '/src/Db.php';
 require __DIR__ . '/src/Core.php';
+require __DIR__ . '/src/Permissoes.php';
 require __DIR__ . '/src/Sessao.php';
 require __DIR__ . '/src/Api.php';
 

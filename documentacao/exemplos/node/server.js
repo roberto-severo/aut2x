@@ -49,15 +49,16 @@ app.post('/api/entrar', exigirJson, async (req, res) => {
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ ok: false, mensagem: 'Erro ao criar a sessão.' });
     req.session.usuario = r.usuario;
+    req.session.permissoes = r.permissoes; // o que ele pode fazer, até o próximo login
     req.session.desde = Date.now();
-    res.json({ ok: true, usuario: r.usuario });
+    res.json({ ok: true, usuario: r.usuario, permissoes: r.permissoes });
   });
 });
 
 // Quem está logado?
 app.get('/api/eu', (req, res) => {
   if (!req.session.usuario) return res.status(401).json({ ok: false });
-  res.json({ ok: true, usuario: req.session.usuario, desde: req.session.desde });
+  res.json({ ok: true, usuario: req.session.usuario, permissoes: req.session.permissoes, desde: req.session.desde });
 });
 
 // Sair: só apaga a sessão local (o Aut2x não guarda sessão).
@@ -75,6 +76,20 @@ function exigirLogin(req, res, next) {
 }
 app.get('/api/segredo', exigirLogin, (req, res) => {
   res.json({ ok: true, mensagem: `Só ${req.session.usuario} vê isto.` });
+});
+
+// Exemplo de rota que exige uma permissão. A conferência é sempre no servidor:
+// esconder o botão no navegador é só conforto, não é proteção.
+function exigirPermissao(codigo) {
+  return (req, res, next) => {
+    if (!(req.session.permissoes || []).includes(codigo)) {
+      return res.status(403).json({ ok: false, mensagem: 'Você não tem permissão para isto.' });
+    }
+    next();
+  };
+}
+app.get('/api/relatorios', exigirLogin, exigirPermissao('relatorios.ver'), (req, res) => {
+  res.json({ ok: true, mensagem: 'Relatórios liberados.' });
 });
 
 app.use(express.static('public'));

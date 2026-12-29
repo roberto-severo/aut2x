@@ -126,6 +126,7 @@ class Aut2x_Core {
 		if ( ! $a ) {
 			return null;
 		}
+		$catalogo = Aut2x_Permissoes::catalogo( $a->id );
 		return array(
 			'id'              => (int) $a->id,
 			'slug'            => $a->slug,
@@ -137,6 +138,8 @@ class Aut2x_Core {
 			'chave_fim'       => $a->chave_hash ? $a->chave_fim : '',
 			'chave_criada_em' => self::iso( $a->chave_criada_em ),
 			'criada_em'       => self::iso( $a->criada_em ),
+			'permissoes'      => $catalogo['permissoes'],
+			'perfis'          => $catalogo['perfis'],
 		);
 	}
 
@@ -207,6 +210,7 @@ class Aut2x_Core {
 				'criada_em'       => self::agora(),
 			)
 		);
+		Aut2x_Permissoes::salvar_catalogo( $id, Aut2x_Permissoes::modelo() );
 		return array( self::obter_app( $id ), $chave );
 	}
 
@@ -261,12 +265,15 @@ class Aut2x_Core {
 
 	/* ------------------------------------------------------------- usuários */
 
-	public static function formatar_usuario( $u, $slug = null ) {
+	public static function formatar_usuario( $u, $slug = null, $permissoes = null ) {
 		if ( ! $u ) {
 			return null;
 		}
 		if ( null === $slug ) {
 			$slug = isset( $u->app_slug ) ? $u->app_slug : Aut2x_Db::valor( 'SELECT slug FROM a2x_apps WHERE id = ?', array( $u->app_id ) );
+		}
+		if ( null === $permissoes ) {
+			$permissoes = Aut2x_Permissoes::de_usuario( $u->id );
 		}
 		return array(
 			'id'            => (int) $u->id,
@@ -276,6 +283,8 @@ class Aut2x_Core {
 			'criado_em'     => self::iso( $u->criado_em ),
 			'atualizado_em' => self::iso( $u->atualizado_em ),
 			'ultimo_acesso' => self::iso( $u->ultimo_acesso ),
+			'permissoes'    => $permissoes,
+			'perfil'        => Aut2x_Permissoes::perfil_de( $u->app_id, $permissoes ),
 		);
 	}
 
@@ -328,7 +337,7 @@ class Aut2x_Core {
 		}
 	}
 
-	public static function criar_usuario( $app_ref, $usuario, $senha, $ativo = true ) {
+	public static function criar_usuario( $app_ref, $usuario, $senha, $ativo = true, $autorizacao = array() ) {
 		$a       = self::exigir_app( $app_ref );
 		$usuario = self::normalizar_usuario( $usuario );
 		self::validar_nome_usuario( $usuario );
@@ -336,16 +345,21 @@ class Aut2x_Core {
 		if ( Aut2x_Db::um( 'SELECT id FROM a2x_usuarios WHERE app_id = ? AND usuario = ?', array( $a->id, $usuario ) ) ) {
 			throw new Aut2x_Erro( 'usuario_existente', 'O usuário "' . $usuario . '" já existe em ' . $a->nome . '.', 409 );
 		}
-		$id = Aut2x_Db::inserir(
-			'a2x_usuarios',
-			array(
-				'app_id'        => $a->id,
-				'usuario'       => $usuario,
-				'senha_hash'    => password_hash( (string) $senha, PASSWORD_DEFAULT ),
-				'ativo'         => $ativo ? 1 : 0,
-				'criado_em'     => self::agora(),
-				'atualizado_em' => self::agora(),
-			)
+		$ids   = Aut2x_Permissoes::ids_do_pedido( $a->id, $autorizacao );
+		$linha = array(
+			'app_id'        => $a->id,
+			'usuario'       => $usuario,
+			'senha_hash'    => password_hash( (string) $senha, PASSWORD_DEFAULT ),
+			'ativo'         => $ativo ? 1 : 0,
+			'criado_em'     => self::agora(),
+			'atualizado_em' => self::agora(),
+		);
+		$id = Aut2x_Db::transacao(
+			function () use ( $linha, $ids ) {
+				$id = Aut2x_Db::inserir( 'a2x_usuarios', $linha );
+				Aut2x_Permissoes::gravar_do_usuario( $id, $ids ? $ids : array() );
+				return $id;
+			}
 		);
 		return self::obter_usuario( $id );
 	}
@@ -370,9 +384,17 @@ class Aut2x_Core {
 				$c['usuario'] = $novo;
 			}
 		}
-		if ( $c ) {
+		$ids = Aut2x_Permissoes::ids_do_pedido( $u->app_id, $d );
+		if ( $c || null !== $ids ) {
 			$c['atualizado_em'] = self::agora();
-			Aut2x_Db::atualizar( 'a2x_usuarios', $c, $u->id );
+			Aut2x_Db::transacao(
+				function () use ( $c, $ids, $u ) {
+					Aut2x_Db::atualizar( 'a2x_usuarios', $c, $u->id );
+					if ( null !== $ids ) {
+						Aut2x_Permissoes::gravar_do_usuario( $u->id, $ids );
+					}
+				}
+			);
 		}
 		return self::obter_usuario( (int) $u->id );
 	}

@@ -30,7 +30,7 @@ enum Aut2xErro: String, Error {
 }
 
 enum Aut2xResultado: Equatable {
-    case aprovado(usuario: String) // nome normalizado (minúsculas)
+    case aprovado(usuario: String, permissoes: [String]) // nome em minúsculas e o que ele pode fazer
     case recusado(Aut2xErro)
 }
 
@@ -61,13 +61,14 @@ struct Aut2xCliente {
         struct Corpo: Decodable {
             let ok: Bool?
             let usuario: String?
+            let permissoes: [String]?
             let erro: String?
         }
         guard let corpo = try? JSONDecoder().decode(Corpo.self, from: dados) else {
             return .recusado(.indisponivel)
         }
         if http.statusCode == 200, corpo.ok == true, let nome = corpo.usuario {
-            return .aprovado(usuario: nome)
+            return .aprovado(usuario: nome, permissoes: corpo.permissoes ?? [])
         }
         if http.statusCode >= 500 { return .recusado(.indisponivel) }
         return .recusado(Aut2xErro(rawValue: corpo.erro ?? "") ?? .indisponivel)

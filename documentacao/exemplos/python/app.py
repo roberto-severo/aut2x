@@ -46,6 +46,21 @@ def exigir_login(f):
     return interna
 
 
+def exigir_permissao(codigo):
+    """Use depois de @exigir_login. A conferência é sempre no servidor."""
+
+    def decorador(f):
+        @wraps(f)
+        def interna(*args, **kwargs):
+            if codigo not in session.get("permissoes", []):
+                abort(403, "Você não tem permissão para isto.")
+            return f(*args, **kwargs)
+
+        return interna
+
+    return decorador
+
+
 PAGINA = """<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Minha aplicação</title></head><body>
 {% if usuario %}
@@ -73,6 +88,13 @@ def inicio():
     return render_template_string(PAGINA, usuario=session["usuario"], csrf=csrf_token())
 
 
+@app.route("/relatorios")
+@exigir_login
+@exigir_permissao("relatorios.ver")
+def relatorios():
+    return "Relatórios liberados."
+
+
 @app.route("/entrar", methods=["GET", "POST"])
 def entrar():
     erro = None
@@ -83,6 +105,7 @@ def entrar():
             session.clear()  # descarta a sessão anterior ao login
             session.permanent = True
             session["usuario"] = r["usuario"]  # nome normalizado devolvido pelo Aut2x
+            session["permissoes"] = r["permissoes"]  # o que ele pode fazer, até o próximo login
             session["desde"] = int(time.time())
             return redirect(url_for("inicio"))
         erro = aut2x_mensagem(r["erro"])
