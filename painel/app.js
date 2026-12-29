@@ -51,7 +51,7 @@ const tag = (ok, s, n) => ok ? `<span class="tag ok">${s || 'Sucesso'}</span>` :
 const ini = n => { const p = n.trim().split(/\s+/); return ((p[0] || '')[0] + (p[1] ? p[1][0] : (p[0] || '')[1] || '')).toUpperCase(); };
 
 /* ---------- rotas ---------- */
-const views = ['painel', 'aplicacoes', 'usuarios', 'logs', 'testar', 'config'];
+const views = ['painel', 'aplicacoes', 'usuarios', 'permissoes', 'logs', 'testar', 'config'];
 const show = id => {
 	document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
 	document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
@@ -70,7 +70,7 @@ async function route() {
 	window.scrollTo(0, 0);
 	try {
 		apps = (await api('GET', 'admin/aplicacoes')).aplicacoes;
-		({ painel: rPainel, aplicacoes: rApps, usuarios: rUsers, logs: rLogs, testar: rTest, config: rConfig })[v]();
+		({ painel: rPainel, aplicacoes: rApps, usuarios: rUsers, permissoes: rPerms, logs: rLogs, testar: rTest, config: rConfig })[v]();
 	} catch (e) { falha(e); }
 }
 window.addEventListener('hashchange', route);
@@ -128,7 +128,7 @@ function rApps() {
 	<div class="key"><code>${a.tem_chave ? 'a2x_••••••••••••' + esc(a.chave_fim) : 'Sem chave: chamadas recusadas'}</code>${!a.ativa ? '<span class="tag mu">Desativada</span>' : a.tem_chave ? '<span class="tag ok">Ativa</span>' : '<span class="tag no">Revogada</span>'}</div>
 	<p class="hint" style="margin:0">${a.tem_chave ? 'Chave gerada em ' + fD(a.chave_criada_em) : 'Gere uma chave para voltar a aceitar logins.'}</p>
 	<div class="stats"><div><b>${nf(a.usuarios_ativos)}</b><span>usuários ativos</span></div><div><b>${nf(a.sucesso_7d)}</b><span>logins em 7 dias</span></div><div><b>${nf(a.falha_7d)}</b><span>falhas em 7 dias</span></div></div>
-	<div class="acts"><button class="btn sm" data-a="key" data-id="${a.id}">${a.tem_chave ? 'Gerar nova chave' : 'Gerar chave'}</button>${a.tem_chave ? `<button class="btn sm dan" data-a="rev" data-id="${a.id}">Revogar</button>` : ''}<button class="btn sm" data-a="edit" data-id="${a.id}">Editar</button><button class="btn sm" data-a="users" data-id="${a.id}">Usuários</button><button class="btn sm" data-a="logs" data-id="${a.id}">Logs</button></div>
+	<div class="acts"><button class="btn sm" data-a="key" data-id="${a.id}">${a.tem_chave ? 'Gerar nova chave' : 'Gerar chave'}</button>${a.tem_chave ? `<button class="btn sm dan" data-a="rev" data-id="${a.id}">Revogar</button>` : ''}<button class="btn sm" data-a="edit" data-id="${a.id}">Editar</button><button class="btn sm" data-a="users" data-id="${a.id}">Usuários</button><button class="btn sm" data-a="perms" data-id="${a.id}">Permissões</button><button class="btn sm" data-a="logs" data-id="${a.id}">Logs</button></div>
 	</div>`).join('') : '<div class="card empty">Nenhuma aplicação cadastrada ainda. Clique em <b>Nova aplicação</b>.</div>';
 }
 const coresHtml = sel => `<div class="colors">${CORES.map(c => `<label><input type="radio" name="cor" value="${c}" ${c === sel ? 'checked' : ''}><span style="background:${c}" title="${c}"></span></label>`).join('')}</div>`;
@@ -149,6 +149,7 @@ $('#apps').addEventListener('click', e => {
 	const b = e.target.closest('[data-a]'); if (!b) return;
 	const a = apps.find(x => x.id === +b.dataset.id); if (!a) return;
 	if (b.dataset.a === 'users') { uf.app = a.slug; uf.pag = 1; location.hash = '#usuarios'; }
+	if (b.dataset.a === 'perms') abrirPerms(a.slug);
 	if (b.dataset.a === 'logs') { lf.app = a.slug; lf.pag = 1; location.hash = '#logs'; }
 	if (b.dataset.a === 'key') confirmar(a.tem_chave ? 'Gerar nova chave?' : 'Gerar chave?', a.tem_chave ? `A chave atual de <b>${esc(a.nome)}</b> deixa de funcionar na hora. Atualize a configuração da aplicação logo em seguida.` : `Gera uma chave de API para <b>${esc(a.nome)}</b>.`, 'Gerar chave', false,
 		async () => { const r = await api('POST', 'admin/aplicacoes/' + a.id + '/chave'); await route(); mostrarChave('Nova chave de ' + a.nome, 'A anterior já não funciona. Copie esta e atualize a aplicação.', r.chave); });
@@ -171,9 +172,25 @@ $('#apps').addEventListener('click', e => {
 const uf = { app: '', busca: '', ativo: '', pag: 1 };
 let ulist = [];
 const chips = (el, atual, todos, on) => {
-	el.innerHTML = `<button class="chip ${atual === '' ? 'on' : ''}" data-c="">${todos}</button>` + apps.map(a => `<button class="chip ${atual === a.slug ? 'on' : ''}" data-c="${esc(a.slug)}">${esc(a.nome)}</button>`).join('');
+	el.innerHTML = (todos ? `<button class="chip ${atual === '' ? 'on' : ''}" data-c="">${todos}</button>` : '') + apps.map(a => `<button class="chip ${atual === a.slug ? 'on' : ''}" data-c="${esc(a.slug)}">${esc(a.nome)}</button>`).join('');
 	el.onclick = e => { const b = e.target.closest('[data-c]'); if (b) on(b.dataset.c); };
 };
+/* perfil (atalho) + uma caixa por permissão da aplicação */
+const appDe = slug => apps.find(a => a.slug === slug) || {};
+const permsHtml = (a, marcadas) => (a.permissoes || []).length ? `<div class="field"><label for="pperf">Perfil</label><select id="pperf"><option value="">Personalizado</option><option value="-">Nenhuma permissão</option>${a.perfis.map((f, i) => `<option value="${i}">${esc(f.nome)}</option>`).join('')}</select><span class="hint">O perfil marca as caixas abaixo. Depois, ajuste uma a uma se quiser.</span></div>
+	<fieldset class="perms"><legend>Permissões</legend>${a.permissoes.map(p => `<label class="chk"><input type="checkbox" name="perm" value="${esc(p.codigo)}" ${marcadas.includes(p.codigo) ? 'checked' : ''}><span>${esc(p.nome || p.codigo)}${p.nome ? `<small>${esc(p.codigo)}</small>` : ''}</span></label>`).join('')}</fieldset>`
+	: `<p class="hint">${esc(a.nome || 'Esta aplicação')} ainda não tem permissões cadastradas. <a href="#permissoes" data-perms="${esc(a.slug)}">Definir permissões</a></p>`;
+const permsMarcadas = () => [...mb.querySelectorAll('[name=perm]:checked')].map(c => c.value);
+const mesmas = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+function ligarPerms(a) {
+	const s = mb.querySelector('#pperf'); if (!s) return;
+	const casar = () => { const m = permsMarcadas(), i = a.perfis.findIndex(f => f.permissoes.length && mesmas(f.permissoes, m)); s.value = !m.length ? '-' : i < 0 ? '' : String(i); };
+	s.addEventListener('change', () => { if (s.value === '') return; const l = s.value === '-' ? [] : a.perfis[+s.value].permissoes; mb.querySelectorAll('[name=perm]').forEach(c => { c.checked = l.includes(c.value); }); });
+	mb.querySelectorAll('[name=perm]').forEach(c => c.addEventListener('change', casar));
+	casar();
+}
+const permsResumo = u => { const n = (u.permissoes || []).length; return n ? `<span class="tag am" title="${esc(u.permissoes.join(', '))}">${esc(u.perfil || 'Personalizado')}</span> <span class="hint">${nf(n)}</span>` : '<span class="hint">Nenhuma</span>'; };
+document.addEventListener('click', e => { const a = e.target.closest('[data-perms]'); if (a) { e.preventDefault(); closeM(); abrirPerms(a.dataset.perms); } });
 async function rUsers() {
 	chips($('#uchips'), uf.app, 'Todas as aplicações', c => { uf.app = c; uf.pag = 1; rUsers(); });
 	$('#ubusca').value = uf.busca; $('#ust').value = uf.ativo;
@@ -182,8 +199,8 @@ async function rUsers() {
 	try {
 		const r = await api('GET', 'admin/usuarios?' + q);
 		ulist = r.usuarios;
-		$('#utb').innerHTML = ulist.length ? ulist.map(u => `<tr><td><b class="mono">${esc(u.usuario)}</b></td><td>${appb(u.app_nome, u.app_cor)}</td><td>${tag(u.ativo, 'Ativo', 'Inativo')}</td><td class="nw">${fD(u.criado_em)}</td><td class="nw">${fDT(u.ultimo_acesso)}</td><td><div class="acts"><button class="btn sm" data-u="pw" data-id="${u.id}">Alterar senha</button><button class="btn sm" data-u="tg" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn sm dan" data-u="del" data-id="${u.id}">Excluir</button></div></td></tr>`).join('')
-			: `<tr><td colspan="6" class="empty">${apps.length ? 'Nenhum usuário encontrado.' : 'Cadastre uma <a href="#aplicacoes">aplicação</a> antes de criar usuários.'}</td></tr>`;
+		$('#utb').innerHTML = ulist.length ? ulist.map(u => `<tr><td><b class="mono">${esc(u.usuario)}</b></td><td>${appb(u.app_nome, u.app_cor)}</td><td>${permsResumo(u)}</td><td>${tag(u.ativo, 'Ativo', 'Inativo')}</td><td class="nw">${fD(u.criado_em)}</td><td class="nw">${fDT(u.ultimo_acesso)}</td><td><div class="acts"><button class="btn sm" data-u="perm" data-id="${u.id}">Permissões</button><button class="btn sm" data-u="pw" data-id="${u.id}">Senha</button><button class="btn sm" data-u="tg" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn sm dan" data-u="del" data-id="${u.id}">Excluir</button></div></td></tr>`).join('')
+			: `<tr><td colspan="7" class="empty">${apps.length ? 'Nenhum usuário encontrado.' : 'Cadastre uma <a href="#aplicacoes">aplicação</a> antes de criar usuários.'}</td></tr>`;
 		const ini = r.total ? (r.pagina - 1) * r.por_pagina + 1 : 0;
 		$('#upinfo').textContent = `${nf(ini)}–${nf(Math.min(r.total, r.pagina * r.por_pagina))} de ${nf(r.total)}`;
 		$('#uprev').disabled = r.pagina <= 1; $('#unext').disabled = r.pagina * r.por_pagina >= r.total;
@@ -199,12 +216,15 @@ $('#novoUser').addEventListener('click', () => {
 	<div class="field"><label for="nua">Aplicação</label><select id="nua">${apps.map(a => `<option value="${esc(a.slug)}" ${a.slug === uf.app ? 'selected' : ''}>${esc(a.nome)}${a.ativa ? '' : ' (desativada)'}</option>`).join('')}</select></div>
 	<div class="field"><label for="nun">Nome de usuário</label><input id="nun" maxlength="60" autocomplete="off" placeholder="ex.: maria.souza" class="mono"><span class="hint">Sem acentos nem espaços. Gravado em minúsculas.</span></div>
 	<div class="field"><label for="nup">Senha inicial</label><div class="pw"><input id="nup" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div><span class="hint">Mínimo de 8 caracteres. Repasse ao usuário por um canal seguro.</span></div>
+	<div id="nuperms"></div>
 	<label class="chk"><input type="checkbox" id="nuat" checked> Ativo</label>
 	<div class="errtxt" id="nuerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Criar usuário</button></div></form>`, () => {
 		$('#gen').addEventListener('click', () => { $('#nup').value = gerarSenha(); });
+		const caixas = () => { const a = appDe($('#nua').value); $('#nuperms').innerHTML = permsHtml(a, []); ligarPerms(a); };
+		$('#nua').addEventListener('change', caixas); caixas();
 		$('#fnu').addEventListener('submit', async e => {
 			e.preventDefault();
-			try { const r = await api('POST', 'admin/usuarios', { aplicacao: $('#nua').value, usuario: $('#nun').value, senha: $('#nup').value, ativo: $('#nuat').checked }); closeM(); toast('Usuário ' + r.usuario.usuario + ' criado'); uf.app = r.usuario.aplicacao; rUsers(); }
+			try { const r = await api('POST', 'admin/usuarios', { aplicacao: $('#nua').value, usuario: $('#nun').value, senha: $('#nup').value, ativo: $('#nuat').checked, permissoes: permsMarcadas() }); closeM(); toast('Usuário ' + r.usuario.usuario + ' criado'); uf.app = r.usuario.aplicacao; rUsers(); }
 			catch (err) { $('#nuerr').textContent = err.message; }
 		});
 	});
@@ -215,10 +235,85 @@ $('#utb').addEventListener('click', e => {
 	if (b.dataset.u === 'tg') api('PATCH', 'admin/usuarios/' + u.id, { ativo: !u.ativo }).then(() => { toast(u.usuario + (u.ativo ? ' desativado' : ' ativado')); rUsers(); }, falha);
 	if (b.dataset.u === 'del') confirmar('Excluir ' + u.usuario + '?', `O usuário sai de <b>${esc(u.app_nome)}</b> e isso não pode ser desfeito. Para só bloquear o acesso, use Desativar.`, 'Excluir', true,
 		async () => { await api('DELETE', 'admin/usuarios/' + u.id); toast('Usuário excluído'); rUsers(); });
+	if (b.dataset.u === 'perm') { const a = appDe(u.aplicacao); openM(`<h2>Permissões de ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}. A mudança vale a partir do próximo login.</p><form id="fup" novalidate>${permsHtml(a, u.permissoes || [])}<div class="errtxt" id="uperr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button>${(a.permissoes || []).length ? '<button class="btn pri">Salvar permissões</button>' : ''}</div></form>`, () => {
+		ligarPerms(a);
+		$('#fup').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { permissoes: permsMarcadas() }); closeM(); toast('Permissões salvas'); rUsers(); } catch (err) { $('#uperr').textContent = err.message; } });
+	}); }
 	if (b.dataset.u === 'pw') openM(`<h2>Nova senha para ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}</p><form id="fpw" novalidate><div class="field"><label for="pwn">Nova senha</label><div class="pw"><input id="pwn" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div></div><div class="errtxt" id="pwerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar senha</button></div></form>`, () => {
 		$('#gen').addEventListener('click', () => { $('#pwn').value = gerarSenha(); });
 		$('#fpw').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { senha: $('#pwn').value }); closeM(); toast('Senha alterada'); } catch (err) { $('#pwerr').textContent = err.message; } });
 	});
+});
+
+/* ---------- permissões ---------- */
+// Rascunho em edição: sobrevive à troca de tela até salvar ou descartar.
+const pd = { app: '', perfis: [], linhas: [], ids: [], sujo: false };
+function carregarPerms(slug) {
+	const a = appDe(slug), ps = a.permissoes || [], fs = a.perfis || [];
+	pd.app = slug; pd.sujo = false; pd.ids = ps.map(p => p.id);
+	pd.perfis = fs.map(f => f.nome);
+	pd.linhas = ps.map(p => ({ id: p.id, codigo: p.codigo, nome: p.nome, em: fs.map(f => f.permissoes.includes(p.codigo)) }));
+}
+function trocarPerms(slug, depois) {
+	const ir = () => { carregarPerms(slug); depois(); };
+	if (pd.sujo && slug !== pd.app) confirmar('Descartar as alterações?', `As permissões de <b>${esc(appDe(pd.app).nome)}</b> foram alteradas e ainda não foram salvas.`, 'Descartar', true, async () => ir());
+	else if (!pd.sujo) ir(); else depois();
+}
+const abrirPerms = slug => trocarPerms(slug, () => { if (location.hash === '#permissoes') rPerms(); else location.hash = '#permissoes'; });
+function rPerms() {
+	if (!apps.length) { $('#pchips').innerHTML = ''; $('#pbox').innerHTML = '<div class="card empty">Cadastre uma <a href="#aplicacoes">aplicação</a> antes de definir permissões.</div>'; return; }
+	if (!pd.sujo || !apps.some(a => a.slug === pd.app)) carregarPerms(apps.some(a => a.slug === pd.app) ? pd.app : apps[0].slug);
+	chips($('#pchips'), pd.app, null, c => trocarPerms(c, rPerms));
+	desenharPerms();
+}
+function desenharPerms() {
+	const a = appDe(pd.app);
+	if (!pd.linhas.length && !pd.perfis.length && !pd.sujo) {
+		$('#pbox').innerHTML = `<div class="card empty"><h2>${esc(a.nome)} ainda não tem permissões</h2><p>Volte para a lista genérica, com as permissões e os perfis mais comuns, ou monte a lista do zero.</p><div class="acts" style="justify-content:center"><button class="btn pri" data-p="modelo">Usar a lista genérica</button><button class="btn" data-p="linha">Começar do zero</button></div></div>`;
+		return;
+	}
+	$('#pbox').innerHTML = `<div class="tw"><table class="pm"><thead><tr><th>Código</th><th>Nome no painel</th>${pd.perfis.map((n, i) => `<th class="pf"><input value="${esc(n)}" maxlength="60" data-pf="${i}" aria-label="Nome do perfil ${i + 1}" placeholder="Perfil"><button class="x" data-p="tirapf" data-i="${i}" aria-label="Remover o perfil ${esc(n)}" title="Remover perfil">×</button></th>`).join('')}<th></th></tr></thead><tbody>${pd.linhas.map((l, i) => `<tr><td><input class="mono" value="${esc(l.codigo)}" maxlength="60" data-l="${i}" data-k="codigo" aria-label="Código da permissão ${i + 1}" placeholder="recurso.acao" spellcheck="false" autocapitalize="none"></td><td><input value="${esc(l.nome)}" maxlength="100" data-l="${i}" data-k="nome" aria-label="Nome da permissão ${i + 1}" placeholder="ex.: Ver agenda"></td>${pd.perfis.map((n, j) => `<td class="c"><input type="checkbox" data-l="${i}" data-j="${j}" ${l.em[j] ? 'checked' : ''} aria-label="${esc(n)}: ${esc(l.codigo)}"></td>`).join('')}<td class="c"><button class="x" data-p="tira" data-i="${i}" aria-label="Remover a permissão ${esc(l.codigo)}" title="Remover permissão">×</button></td></tr>`).join('')}</tbody></table></div>
+	<div class="acts" style="margin-top:12px"><button class="btn sm" data-p="linha">Adicionar permissão</button><button class="btn sm" data-p="perfil">Adicionar perfil</button></div>
+	<p class="hint">O código é o que a aplicação recebe no login: use o formato <code>recurso.acao</code>, em minúsculas e sem acento. Os perfis são atalhos para marcar as caixas no cadastro do usuário. Mudar um perfil aqui não altera os usuários já cadastrados.</p>
+	<div class="errtxt" id="perr" role="alert"></div>
+	<div class="acts"><button class="btn pri" data-p="salvar">Salvar permissões</button><button class="btn" data-p="descartar">Descartar alterações</button></div>`;
+	marcarSujo(pd.sujo);
+}
+function marcarSujo(v) { pd.sujo = v; $('#pbox').querySelectorAll('[data-p=salvar],[data-p=descartar]').forEach(b => { b.disabled = !v; }); }
+async function salvarPerms() {
+	const r = await api('PUT', 'admin/aplicacoes/' + pd.app + '/permissoes', {
+		permissoes: pd.linhas.map(l => ({ id: l.id, codigo: l.codigo.trim().toLowerCase(), nome: l.nome })),
+		perfis: pd.perfis.map((nome, j) => ({ nome, permissoes: pd.linhas.filter(l => l.em[j]).map(l => l.codigo.trim().toLowerCase()) }))
+	});
+	Object.assign(appDe(pd.app), r); carregarPerms(pd.app); desenharPerms(); toast('Permissões salvas');
+}
+$('#pbox').addEventListener('input', e => {
+	const t = e.target;
+	if (t.dataset.pf) pd.perfis[+t.dataset.pf] = t.value;
+	else if (t.dataset.j) pd.linhas[+t.dataset.l].em[+t.dataset.j] = t.checked;
+	else if (t.dataset.k) pd.linhas[+t.dataset.l][t.dataset.k] = t.value;
+	marcarSujo(true);
+});
+$('#pbox').addEventListener('click', async e => {
+	const b = e.target.closest('[data-p]'); if (!b) return;
+	const p = b.dataset.p, i = +b.dataset.i;
+	if (p === 'salvar') {
+		$('#perr').textContent = '';
+		const erro = err => { $('#perr').textContent = err.message; };
+		const fora = pd.ids.filter(id => !pd.linhas.some(l => l.id === id)).length;
+		if (fora) confirmar('Remover ' + (fora === 1 ? '1 permissão?' : fora + ' permissões?'), 'Os usuários que têm o que você removeu deixam de ter no próximo login. Isso não pode ser desfeito.', 'Salvar e remover', true, () => salvarPerms().catch(erro));
+		else { b.disabled = true; try { await salvarPerms(); } catch (err) { b.disabled = false; erro(err); } }
+		return;
+	}
+	if (p === 'descartar') { carregarPerms(pd.app); desenharPerms(); return; }
+	if (p === 'modelo') { let m; try { m = (await api('GET', 'admin/aplicacoes/' + pd.app + '/permissoes')).modelo; } catch (err) { falha(err); return; } pd.perfis = m.perfis.map(f => f.nome); pd.linhas = m.permissoes.map(l => ({ codigo: l.codigo, nome: l.nome, em: m.perfis.map(f => f.permissoes.includes(l.codigo)) })); }
+	if (p === 'linha') pd.linhas.push({ codigo: '', nome: '', em: pd.perfis.map(() => false) });
+	if (p === 'perfil') { pd.perfis.push(''); pd.linhas.forEach(l => l.em.push(false)); }
+	if (p === 'tira') pd.linhas.splice(i, 1);
+	if (p === 'tirapf') { pd.perfis.splice(i, 1); pd.linhas.forEach(l => l.em.splice(i, 1)); }
+	pd.sujo = true; desenharPerms();
+	if (p === 'linha') $('#pbox').querySelector('tbody tr:last-child input').focus();
+	if (p === 'perfil') $('#pbox').querySelector('.pf:last-of-type input, th.pf:nth-last-child(2) input').focus();
 });
 
 /* ---------- logs ---------- */
@@ -253,9 +348,9 @@ $('#csv').addEventListener('click', () => { const u = API + 'admin/logs.csv?' + 
 const LOGIN_URL = API + 'login';
 let lang = 'php';
 const SNIP = {
-	php: () => `<?php\n// config.php fora da pasta pública: define('AUT2X_KEY', 'a2x_...');\n$ch = curl_init('${LOGIN_URL}');\ncurl_setopt_array($ch, [\n  CURLOPT_POST => true,\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_TIMEOUT => 10,\n  CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Aut2x-Key: ' . AUT2X_KEY],\n  CURLOPT_POSTFIELDS => json_encode(['usuario' => $usuario, 'senha' => $senha]),\n]);\n$resp = json_decode(curl_exec($ch), true);\nif (!empty($resp['ok'])) {\n  // login aprovado\n}`,
-	js: () => `// Node 18+ (no servidor). A chave vem de process.env.AUT2X_KEY\nconst r = await fetch('${LOGIN_URL}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json', 'X-Aut2x-Key': process.env.AUT2X_KEY },\n  body: JSON.stringify({ usuario, senha }),\n});\nconst { ok } = await r.json();\nif (ok) {\n  // login aprovado\n}`,
-	py: () => `# pip install requests · a chave vem de os.environ["AUT2X_KEY"]\nimport os, requests\nr = requests.post(\n    "${LOGIN_URL}",\n    json={"usuario": usuario, "senha": senha},\n    headers={"X-Aut2x-Key": os.environ["AUT2X_KEY"]},\n    timeout=10,\n)\nif r.json().get("ok"):\n    pass  # login aprovado`,
+	php: () => `<?php\n// config.php fora da pasta pública: define('AUT2X_KEY', 'a2x_...');\n$ch = curl_init('${LOGIN_URL}');\ncurl_setopt_array($ch, [\n  CURLOPT_POST => true,\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_TIMEOUT => 10,\n  CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Aut2x-Key: ' . AUT2X_KEY],\n  CURLOPT_POSTFIELDS => json_encode(['usuario' => $usuario, 'senha' => $senha]),\n]);\n$resp = json_decode(curl_exec($ch), true);\nif (!empty($resp['ok'])) {\n  // login aprovado\n  $permissoes = $resp['permissoes'] ?? [];\n  if (in_array('registros.editar', $permissoes, true)) {\n    // pode editar\n  }\n}`,
+	js: () => `// Node 18+ (no servidor). A chave vem de process.env.AUT2X_KEY\nconst r = await fetch('${LOGIN_URL}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json', 'X-Aut2x-Key': process.env.AUT2X_KEY },\n  body: JSON.stringify({ usuario, senha }),\n});\nconst { ok, permissoes = [] } = await r.json();\nif (ok) {\n  // login aprovado\n  const podeEditar = permissoes.includes('registros.editar');\n}`,
+	py: () => `# pip install requests · a chave vem de os.environ["AUT2X_KEY"]\nimport os, requests\nr = requests.post(\n    "${LOGIN_URL}",\n    json={"usuario": usuario, "senha": senha},\n    headers={"X-Aut2x-Key": os.environ["AUT2X_KEY"]},\n    timeout=10,\n)\ndados = r.json()\nif dados.get("ok"):  # login aprovado\n    pode_editar = "registros.editar" in dados.get("permissoes", [])`,
 	sh: () => `curl -X POST '${LOGIN_URL}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Aut2x-Key: a2x_...' \\\n  -d '{"usuario":"maria.souza","senha":"..."}'`
 };
 function rTest() {
