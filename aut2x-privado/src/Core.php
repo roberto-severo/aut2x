@@ -126,7 +126,6 @@ class Aut2x_Core {
 		if ( ! $a ) {
 			return null;
 		}
-		$catalogo = Aut2x_Permissoes::catalogo( $a->id );
 		return array(
 			'id'              => (int) $a->id,
 			'slug'            => $a->slug,
@@ -138,8 +137,7 @@ class Aut2x_Core {
 			'chave_fim'       => $a->chave_hash ? $a->chave_fim : '',
 			'chave_criada_em' => self::iso( $a->chave_criada_em ),
 			'criada_em'       => self::iso( $a->criada_em ),
-			'permissoes'      => $catalogo['permissoes'],
-			'perfis'          => $catalogo['perfis'],
+			'permissoes'      => Aut2x_Permissoes::catalogo( $a->id ),
 		);
 	}
 
@@ -210,7 +208,7 @@ class Aut2x_Core {
 				'criada_em'       => self::agora(),
 			)
 		);
-		Aut2x_Permissoes::salvar_catalogo( $id, Aut2x_Permissoes::modelo() );
+		Aut2x_Permissoes::salvar_catalogo( $id, array( 'permissoes' => Aut2x_Permissoes::modelo() ) );
 		return array( self::obter_app( $id ), $chave );
 	}
 
@@ -284,7 +282,6 @@ class Aut2x_Core {
 			'atualizado_em' => self::iso( $u->atualizado_em ),
 			'ultimo_acesso' => self::iso( $u->ultimo_acesso ),
 			'permissoes'    => $permissoes,
-			'perfil'        => Aut2x_Permissoes::perfil_de( $u->app_id, $permissoes ),
 		);
 	}
 

@@ -175,21 +175,12 @@ const chips = (el, atual, todos, on) => {
 	el.innerHTML = (todos ? `<button class="chip ${atual === '' ? 'on' : ''}" data-c="">${todos}</button>` : '') + apps.map(a => `<button class="chip ${atual === a.slug ? 'on' : ''}" data-c="${esc(a.slug)}">${esc(a.nome)}</button>`).join('');
 	el.onclick = e => { const b = e.target.closest('[data-c]'); if (b) on(b.dataset.c); };
 };
-/* perfil (atalho) + uma caixa por permissão da aplicação */
+/* uma caixa por permissão da aplicação */
 const appDe = slug => apps.find(a => a.slug === slug) || {};
-const permsHtml = (a, marcadas) => (a.permissoes || []).length ? `<div class="field"><label for="pperf">Perfil</label><select id="pperf"><option value="">Personalizado</option><option value="-">Nenhuma permissão</option>${a.perfis.map((f, i) => `<option value="${i}">${esc(f.nome)}</option>`).join('')}</select><span class="hint">O perfil marca as caixas abaixo. Depois, ajuste uma a uma se quiser.</span></div>
-	<fieldset class="perms"><legend>Permissões</legend>${a.permissoes.map(p => `<label class="chk"><input type="checkbox" name="perm" value="${esc(p.codigo)}" ${marcadas.includes(p.codigo) ? 'checked' : ''}><span>${esc(p.nome || p.codigo)}${p.nome ? `<small>${esc(p.codigo)}</small>` : ''}</span></label>`).join('')}</fieldset>`
+const permsHtml = (a, marcadas) => (a.permissoes || []).length ? `<fieldset class="perms"><legend>Permissões</legend>${a.permissoes.map(p => `<label class="chk"><input type="checkbox" name="perm" value="${esc(p.codigo)}" ${marcadas.includes(p.codigo) ? 'checked' : ''}><span>${esc(p.nome || p.codigo)}${p.nome ? `<small>${esc(p.codigo)}</small>` : ''}</span></label>`).join('')}</fieldset>`
 	: `<p class="hint">${esc(a.nome || 'Esta aplicação')} ainda não tem permissões cadastradas. <a href="#permissoes" data-perms="${esc(a.slug)}">Definir permissões</a></p>`;
 const permsMarcadas = () => [...mb.querySelectorAll('[name=perm]:checked')].map(c => c.value);
-const mesmas = (a, b) => a.length === b.length && a.every(x => b.includes(x));
-function ligarPerms(a) {
-	const s = mb.querySelector('#pperf'); if (!s) return;
-	const casar = () => { const m = permsMarcadas(), i = a.perfis.findIndex(f => f.permissoes.length && mesmas(f.permissoes, m)); s.value = !m.length ? '-' : i < 0 ? '' : String(i); };
-	s.addEventListener('change', () => { if (s.value === '') return; const l = s.value === '-' ? [] : a.perfis[+s.value].permissoes; mb.querySelectorAll('[name=perm]').forEach(c => { c.checked = l.includes(c.value); }); });
-	mb.querySelectorAll('[name=perm]').forEach(c => c.addEventListener('change', casar));
-	casar();
-}
-const permsResumo = u => { const n = (u.permissoes || []).length; return n ? `<span class="tag am" title="${esc(u.permissoes.join(', '))}">${esc(u.perfil || 'Personalizado')}</span> <span class="hint">${nf(n)}</span>` : '<span class="hint">Nenhuma</span>'; };
+const permsResumo = u => { const n = (u.permissoes || []).length, t = (appDe(u.aplicacao).permissoes || []).length; return n ? `<span class="tag am" title="${esc(u.permissoes.join(', '))}">${nf(n)} de ${nf(t)}</span>` : '<span class="hint">Nenhuma</span>'; };
 document.addEventListener('click', e => { const a = e.target.closest('[data-perms]'); if (a) { e.preventDefault(); closeM(); abrirPerms(a.dataset.perms); } });
 async function rUsers() {
 	chips($('#uchips'), uf.app, 'Todas as aplicações', c => { uf.app = c; uf.pag = 1; rUsers(); });
@@ -220,7 +211,7 @@ $('#novoUser').addEventListener('click', () => {
 	<label class="chk"><input type="checkbox" id="nuat" checked> Ativo</label>
 	<div class="errtxt" id="nuerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Criar usuário</button></div></form>`, () => {
 		$('#gen').addEventListener('click', () => { $('#nup').value = gerarSenha(); });
-		const caixas = () => { const a = appDe($('#nua').value); $('#nuperms').innerHTML = permsHtml(a, []); ligarPerms(a); };
+		const caixas = () => { const a = appDe($('#nua').value); $('#nuperms').innerHTML = permsHtml(a, []); };
 		$('#nua').addEventListener('change', caixas); caixas();
 		$('#fnu').addEventListener('submit', async e => {
 			e.preventDefault();
@@ -236,7 +227,6 @@ $('#utb').addEventListener('click', e => {
 	if (b.dataset.u === 'del') confirmar('Excluir ' + u.usuario + '?', `O usuário sai de <b>${esc(u.app_nome)}</b> e isso não pode ser desfeito. Para só bloquear o acesso, use Desativar.`, 'Excluir', true,
 		async () => { await api('DELETE', 'admin/usuarios/' + u.id); toast('Usuário excluído'); rUsers(); });
 	if (b.dataset.u === 'perm') { const a = appDe(u.aplicacao); openM(`<h2>Permissões de ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}. A mudança vale a partir do próximo login.</p><form id="fup" novalidate>${permsHtml(a, u.permissoes || [])}<div class="errtxt" id="uperr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button>${(a.permissoes || []).length ? '<button class="btn pri">Salvar permissões</button>' : ''}</div></form>`, () => {
-		ligarPerms(a);
 		$('#fup').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { permissoes: permsMarcadas() }); closeM(); toast('Permissões salvas'); rUsers(); } catch (err) { $('#uperr').textContent = err.message; } });
 	}); }
 	if (b.dataset.u === 'pw') openM(`<h2>Nova senha para ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}</p><form id="fpw" novalidate><div class="field"><label for="pwn">Nova senha</label><div class="pw"><input id="pwn" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div></div><div class="errtxt" id="pwerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar senha</button></div></form>`, () => {
@@ -247,12 +237,11 @@ $('#utb').addEventListener('click', e => {
 
 /* ---------- permissões ---------- */
 // Rascunho em edição: sobrevive à troca de tela até salvar ou descartar.
-const pd = { app: '', perfis: [], linhas: [], ids: [], sujo: false };
+const pd = { app: '', linhas: [], ids: [], sujo: false };
 function carregarPerms(slug) {
-	const a = appDe(slug), ps = a.permissoes || [], fs = a.perfis || [];
+	const a = appDe(slug), ps = a.permissoes || [];
 	pd.app = slug; pd.sujo = false; pd.ids = ps.map(p => p.id);
-	pd.perfis = fs.map(f => f.nome);
-	pd.linhas = ps.map(p => ({ id: p.id, codigo: p.codigo, nome: p.nome, em: fs.map(f => f.permissoes.includes(p.codigo)) }));
+	pd.linhas = ps.map(p => ({ id: p.id, codigo: p.codigo, nome: p.nome }));
 }
 function trocarPerms(slug, depois) {
 	const ir = () => { carregarPerms(slug); depois(); };
@@ -268,13 +257,13 @@ function rPerms() {
 }
 function desenharPerms() {
 	const a = appDe(pd.app);
-	if (!pd.linhas.length && !pd.perfis.length && !pd.sujo) {
-		$('#pbox').innerHTML = `<div class="card empty"><h2>${esc(a.nome)} ainda não tem permissões</h2><p>Volte para a lista genérica, com as permissões e os perfis mais comuns, ou monte a lista do zero.</p><div class="acts" style="justify-content:center"><button class="btn pri" data-p="modelo">Usar a lista genérica</button><button class="btn" data-p="linha">Começar do zero</button></div></div>`;
+	if (!pd.linhas.length && !pd.sujo) {
+		$('#pbox').innerHTML = `<div class="card empty"><h2>${esc(a.nome)} ainda não tem permissões</h2><p>Volte para a lista genérica, com as permissões mais comuns, ou monte a lista do zero.</p><div class="acts" style="justify-content:center"><button class="btn pri" data-p="modelo">Usar a lista genérica</button><button class="btn" data-p="linha">Começar do zero</button></div></div>`;
 		return;
 	}
-	$('#pbox').innerHTML = `<div class="tw"><table class="pm"><thead><tr><th>Código</th><th>Nome no painel</th>${pd.perfis.map((n, i) => `<th class="pf"><input value="${esc(n)}" maxlength="60" data-pf="${i}" aria-label="Nome do perfil ${i + 1}" placeholder="Perfil"><button class="x" data-p="tirapf" data-i="${i}" aria-label="Remover o perfil ${esc(n)}" title="Remover perfil">×</button></th>`).join('')}<th></th></tr></thead><tbody>${pd.linhas.map((l, i) => `<tr><td><input class="mono" value="${esc(l.codigo)}" maxlength="60" data-l="${i}" data-k="codigo" aria-label="Código da permissão ${i + 1}" placeholder="recurso.acao" spellcheck="false" autocapitalize="none"></td><td><input value="${esc(l.nome)}" maxlength="100" data-l="${i}" data-k="nome" aria-label="Nome da permissão ${i + 1}" placeholder="ex.: Ver agenda"></td>${pd.perfis.map((n, j) => `<td class="c"><input type="checkbox" data-l="${i}" data-j="${j}" ${l.em[j] ? 'checked' : ''} aria-label="${esc(n)}: ${esc(l.codigo)}"></td>`).join('')}<td class="c"><button class="x" data-p="tira" data-i="${i}" aria-label="Remover a permissão ${esc(l.codigo)}" title="Remover permissão">×</button></td></tr>`).join('')}</tbody></table></div>
-	<div class="acts" style="margin-top:12px"><button class="btn sm" data-p="linha">Adicionar permissão</button><button class="btn sm" data-p="perfil">Adicionar perfil</button></div>
-	<p class="hint">O código é o que a aplicação recebe no login: use o formato <code>recurso.acao</code>, em minúsculas e sem acento. Os perfis são atalhos para marcar as caixas no cadastro do usuário. Mudar um perfil aqui não altera os usuários já cadastrados.</p>
+	$('#pbox').innerHTML = `<div class="tw"><table class="pm"><thead><tr><th>Código</th><th>Nome no painel</th><th></th></tr></thead><tbody>${pd.linhas.map((l, i) => `<tr><td><input class="mono" value="${esc(l.codigo)}" maxlength="60" data-l="${i}" data-k="codigo" aria-label="Código da permissão ${i + 1}" placeholder="recurso.acao" spellcheck="false" autocapitalize="none"></td><td><input value="${esc(l.nome)}" maxlength="100" data-l="${i}" data-k="nome" aria-label="Nome da permissão ${i + 1}" placeholder="ex.: Ver agenda"></td><td class="c"><button class="x" data-p="tira" data-i="${i}" aria-label="Remover a permissão ${esc(l.codigo)}" title="Remover permissão">×</button></td></tr>`).join('')}</tbody></table></div>
+	<div class="acts" style="margin-top:12px"><button class="btn sm" data-p="linha">Adicionar permissão</button></div>
+	<p class="hint">O código é o que a aplicação recebe no login: use o formato <code>recurso.acao</code>, em minúsculas e sem acento. Para criar uma permissão própria desta aplicação, clique em <b>Adicionar permissão</b>.</p>
 	<div class="errtxt" id="perr" role="alert"></div>
 	<div class="acts"><button class="btn pri" data-p="salvar">Salvar permissões</button><button class="btn" data-p="descartar">Descartar alterações</button></div>`;
 	marcarSujo(pd.sujo);
@@ -282,16 +271,13 @@ function desenharPerms() {
 function marcarSujo(v) { pd.sujo = v; $('#pbox').querySelectorAll('[data-p=salvar],[data-p=descartar]').forEach(b => { b.disabled = !v; }); }
 async function salvarPerms() {
 	const r = await api('PUT', 'admin/aplicacoes/' + pd.app + '/permissoes', {
-		permissoes: pd.linhas.map(l => ({ id: l.id, codigo: l.codigo.trim().toLowerCase(), nome: l.nome })),
-		perfis: pd.perfis.map((nome, j) => ({ nome, permissoes: pd.linhas.filter(l => l.em[j]).map(l => l.codigo.trim().toLowerCase()) }))
+		permissoes: pd.linhas.map(l => ({ id: l.id, codigo: l.codigo.trim().toLowerCase(), nome: l.nome }))
 	});
 	Object.assign(appDe(pd.app), r); carregarPerms(pd.app); desenharPerms(); toast('Permissões salvas');
 }
 $('#pbox').addEventListener('input', e => {
 	const t = e.target;
-	if (t.dataset.pf) pd.perfis[+t.dataset.pf] = t.value;
-	else if (t.dataset.j) pd.linhas[+t.dataset.l].em[+t.dataset.j] = t.checked;
-	else if (t.dataset.k) pd.linhas[+t.dataset.l][t.dataset.k] = t.value;
+	if (t.dataset.k) pd.linhas[+t.dataset.l][t.dataset.k] = t.value;
 	marcarSujo(true);
 });
 $('#pbox').addEventListener('click', async e => {
@@ -306,14 +292,11 @@ $('#pbox').addEventListener('click', async e => {
 		return;
 	}
 	if (p === 'descartar') { carregarPerms(pd.app); desenharPerms(); return; }
-	if (p === 'modelo') { let m; try { m = (await api('GET', 'admin/aplicacoes/' + pd.app + '/permissoes')).modelo; } catch (err) { falha(err); return; } pd.perfis = m.perfis.map(f => f.nome); pd.linhas = m.permissoes.map(l => ({ codigo: l.codigo, nome: l.nome, em: m.perfis.map(f => f.permissoes.includes(l.codigo)) })); }
-	if (p === 'linha') pd.linhas.push({ codigo: '', nome: '', em: pd.perfis.map(() => false) });
-	if (p === 'perfil') { pd.perfis.push(''); pd.linhas.forEach(l => l.em.push(false)); }
+	if (p === 'modelo') { let m; try { m = (await api('GET', 'admin/aplicacoes/' + pd.app + '/permissoes')).modelo; } catch (err) { falha(err); return; } pd.linhas = m.map(l => ({ codigo: l.codigo, nome: l.nome })); }
+	if (p === 'linha') pd.linhas.push({ codigo: '', nome: '' });
 	if (p === 'tira') pd.linhas.splice(i, 1);
-	if (p === 'tirapf') { pd.perfis.splice(i, 1); pd.linhas.forEach(l => l.em.splice(i, 1)); }
 	pd.sujo = true; desenharPerms();
 	if (p === 'linha') $('#pbox').querySelector('tbody tr:last-child input').focus();
-	if (p === 'perfil') $('#pbox').querySelector('.pf:last-of-type input, th.pf:nth-last-child(2) input').focus();
 });
 
 /* ---------- logs ---------- */

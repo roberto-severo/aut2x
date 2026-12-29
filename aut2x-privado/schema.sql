@@ -49,26 +49,6 @@ CREATE TABLE IF NOT EXISTS a2x_permissoes (
   CONSTRAINT fk_permissoes_app FOREIGN KEY (app_id) REFERENCES a2x_apps (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Perfis: atalhos que marcam um conjunto de permissões no cadastro do usuário.
-CREATE TABLE IF NOT EXISTS a2x_perfis (
-  id     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  app_id BIGINT UNSIGNED NOT NULL,
-  nome   VARCHAR(60) NOT NULL,
-  ordem  INT         NOT NULL DEFAULT 0,
-  PRIMARY KEY (id),
-  KEY ix_app (app_id),
-  CONSTRAINT fk_perfis_app FOREIGN KEY (app_id) REFERENCES a2x_apps (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS a2x_perfil_permissoes (
-  perfil_id    BIGINT UNSIGNED NOT NULL,
-  permissao_id BIGINT UNSIGNED NOT NULL,
-  PRIMARY KEY (perfil_id, permissao_id),
-  KEY ix_permissao (permissao_id),
-  CONSTRAINT fk_pp_perfil FOREIGN KEY (perfil_id) REFERENCES a2x_perfis (id) ON DELETE CASCADE,
-  CONSTRAINT fk_pp_permissao FOREIGN KEY (permissao_id) REFERENCES a2x_permissoes (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 -- O que cada usuário pode fazer. É esta lista que o login devolve em "permissoes".
 CREATE TABLE IF NOT EXISTS a2x_usuario_permissoes (
   usuario_id   BIGINT UNSIGNED NOT NULL,

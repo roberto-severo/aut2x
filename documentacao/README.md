@@ -72,7 +72,7 @@ curl https://seu-dominio.com/aut2x/v1/status
 Resposta esperada:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.0","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.1","banco":"ok","schema":"2"}
 ```
 
 Se aparecer isso, o Aut2x está funcionando e o banco de dados está conectado.
@@ -99,7 +99,7 @@ Ainda no painel:
 
 1. Abra **Usuários** e clique em **Novo usuário**.
 2. Escolha a **sua aplicação**, digite um nome de usuário (ex.: `maria.souza`; de 2 a 60 caracteres, letras sem acento, números e `. _ @ -`) e uma senha de 8 a 200 caracteres.
-3. Em **Permissões**, escolha um perfil ou marque as caixas do que esse usuário pode fazer. Usuário novo começa sem nenhuma.
+3. Em **Permissões**, marque as caixas do que esse usuário pode fazer. Usuário novo começa sem nenhuma.
 4. Salve. O nome de usuário é guardado em minúsculas: `Maria.Souza` e `maria.souza` são o mesmo usuário.
 
 Dica: a tela **Testar API** do painel faz um login de teste sem precisar da chave, e mostra exemplos de código já com o endereço certo.
@@ -535,7 +535,6 @@ Cuidados:
 
 - **Na dúvida, negue.** Lista vazia ou código ausente quer dizer "não pode".
 - Esconder o botão na tela é bom, mas não protege: quem protege é a conferência no servidor.
-- Confira a **permissão**, nunca o nome do perfil. O perfil é só um atalho do painel para marcar caixas e não vem no login.
 - A lista é a do momento do login. Se o administrador mudar as permissões, a mudança vale **no próximo login** daquele usuário.
 
 ---
@@ -933,7 +932,7 @@ Se o servidor do Aut2x não tiver reescrita de URL (`mod_rewrite`), o mesmo ende
 Confere se o Aut2x está no ar e conectado ao banco. Não precisa de chave. Útil para monitoramento.
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.0","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.1","banco":"ok","schema":"2"}
 ```
 
 ### `POST /v1/login`
@@ -1010,7 +1009,7 @@ Para criar, alterar e desativar usuários por código (sem abrir o painel), exis
 
 ## Exemplos completos
 
-A pasta [`exemplos/`](exemplos/) tem uma aplicação mínima, funcionando, em cada linguagem: tela de login, sessão, página protegida e botão Sair. Os exemplos de PHP, Node.js e Python foram testados contra o Aut2x v2.1.0.
+A pasta [`exemplos/`](exemplos/) tem uma aplicação mínima, funcionando, em cada linguagem: tela de login, sessão, página protegida e botão Sair. Os exemplos de PHP, Node.js e Python foram testados contra o Aut2x v2.1.
 
 ### PHP puro ([`exemplos/php/`](exemplos/php/))
 
@@ -1068,4 +1067,4 @@ cd documentacao/exemplos/swift
 swift run
 ```
 
-O `Aut2xCliente.swift` foi compilado (Swift 6) e testado contra o Aut2x v2.1.0. As telas e o Keychain dependem do macOS e foram revisados, mas não executados num Mac.
+O `Aut2xCliente.swift` foi compilado (Swift 6) e testado contra o Aut2x v2.1. As telas e o Keychain dependem do macOS e foram revisados, mas não executados num Mac.
