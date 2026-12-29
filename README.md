@@ -43,14 +43,13 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 
 ## Modelo do banco
 
-O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria nove tabelas (todas com prefixo `a2x_`, datas em UTC):
+O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria sete tabelas (todas com prefixo `a2x_`, datas em UTC):
 
 | Tabela | Conteúdo |
 |---|---|
 | `a2x_apps` | Aplicações: identificador, nome, cor, hash SHA-256 da chave de API, se está ativa. |
 | `a2x_usuarios` | Usuários de cada aplicação: nome (único por aplicação), hash da senha (`password_hash`), situação, último acesso. |
 | `a2x_permissoes` | Catálogo de permissões de cada aplicação: código (ex.: `registros.ver`), nome e ordem. |
-| `a2x_perfis`, `a2x_perfil_permissoes` | Perfis de cada aplicação (atalhos) e as permissões que cada um marca. |
 | `a2x_usuario_permissoes` | Permissões marcadas para cada usuário. É o que o login devolve. |
 | `a2x_logs` | Cada tentativa de login: data, aplicação, usuário, sucesso, motivo real, IP e origem (`api`, `teste`, `admin`, `painel`). |
 | `a2x_admins` | Administradores do painel. |
@@ -198,7 +197,7 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.0","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.1.1","banco":"ok","schema":"2"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
@@ -245,7 +244,7 @@ Atualize primeiro a parte privada e depois a pública, porque o painel novo depe
 - **Parte pública:** com a opção A, abra **Avançado › Git** no hPanel e clique em **Implantar**. Com a opção B, envie de novo o conteúdo da pasta `public` do zip novo para `public_html/aut2x`.
 - **Parte privada:** baixe o zip novo, extraia na raiz da conta (como no passo 3) e confirme a substituição dos arquivos. O seu `config.php` não é afetado, porque o zip não traz esse arquivo. Apague a pasta `public` extraída se usa a opção A.
 - **Banco de dados:** não precisa fazer nada. No primeiro acesso depois da atualização, o Aut2x cria sozinho as tabelas que faltam, sem alterar as existentes.
-- **Da v2.0 para a v2.1.0 (permissões):** as aplicações que já existem recebem a lista genérica, e os usuários continuam entrando normalmente, com `"permissoes": []` até você marcar as deles. As aplicações que já usam o login não precisam mudar nada.
+- **Da v2.0 para a v2.1 (permissões):** as aplicações que já existem recebem a lista genérica, e os usuários continuam entrando normalmente, com `"permissoes": []` até você marcar as deles. As aplicações que já usam o login não precisam mudar nada.
 
 ## API de login (usada pelas aplicações)
 
@@ -300,24 +299,24 @@ A chave da aplicação deve ficar **no servidor** (arquivo de configuração for
 2. A aplicação chama o login. Se usuário e senha estiverem corretos, a resposta traz o array `permissoes`. Se o login falhar, não traz permissão nenhuma.
 3. A aplicação confere se o código está no array antes de executar cada ação. O Aut2x não sabe nem impõe o que cada código significa.
 
-Toda aplicação começa com esta lista genérica. A primeira coluna é o código que a aplicação recebe, e as outras são os perfis, que servem de atalho para marcar as caixas:
+Toda aplicação começa com esta lista genérica:
 
-| Permissão | Administrador | Gerente | Editor | Leitor | Convidado |
-|---|:-:|:-:|:-:|:-:|:-:|
-| `registros.ver` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `registros.criar` | ✓ | ✓ | ✓ | | |
-| `registros.editar` | ✓ | ✓ | ✓ | | |
-| `registros.excluir` | ✓ | ✓ | | | |
-| `relatorios.ver` | ✓ | ✓ | | ✓ | |
-| `dados.exportar` | ✓ | ✓ | | | |
-| `dados.importar` | ✓ | ✓ | | | |
-| `financeiro.ver` | ✓ | ✓ | | | |
-| `usuarios.gerir` | ✓ | ✓ | | | |
-| `config.editar` | ✓ | | | | |
+| Código | Nome no painel |
+|---|---|
+| `registros.ver` | Ver registros |
+| `registros.criar` | Criar registros |
+| `registros.editar` | Editar registros |
+| `registros.excluir` | Excluir registros |
+| `relatorios.ver` | Ver relatórios |
+| `dados.exportar` | Exportar dados |
+| `dados.importar` | Importar dados |
+| `financeiro.ver` | Ver financeiro |
+| `usuarios.gerir` | Gerir usuários |
+| `config.editar` | Editar configurações |
 
 ![Permissões de um usuário](docs/img/permissoes-usuario.png)
 
-Na tela **Permissões** do painel dá para mudar a lista e os perfis de cada aplicação, sem afetar as outras, inclusive criar permissões próprias (ex.: `agenda.editar`), que aparecem como mais uma caixa no cadastro dos usuários dela.
+Na tela **Permissões** do painel dá para mudar a lista de cada aplicação, sem afetar as outras, inclusive criar permissões próprias (ex.: `agenda.editar`), que aparecem como mais uma caixa no cadastro dos usuários dela.
 
 ![Tela Permissões](docs/img/permissoes.png)
 
@@ -325,7 +324,6 @@ Alguns detalhes:
 
 - Usuário novo começa sem nenhuma permissão.
 - Mudanças valem a partir do **próximo login** do usuário.
-- Mudar um perfil não altera os usuários já cadastrados: vale o que está marcado em cada um.
 - Renomear um código mantém a permissão nos usuários, mas a aplicação passa a receber o nome novo. Remover um código tira a permissão de todos.
 - `usuarios.gerir` e as demais são só códigos para a sua aplicação. Nenhuma dá acesso ao painel do Aut2x.
 
@@ -343,12 +341,12 @@ Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://seudomi
 | `PATCH /aplicacoes/{app}` | Altera ou desativa | `nome`, `descricao`, `cor`, `ativa` (true/false) |
 | `POST /aplicacoes/{app}/chave` | Gera nova chave (a antiga para na hora) | |
 | `DELETE /aplicacoes/{app}/chave` | Revoga a chave (logins passam a receber 403) | |
-| `GET /aplicacoes/{app}/permissoes` | Mostra as permissões e os perfis da aplicação, e a lista genérica em `modelo` | |
-| `PUT /aplicacoes/{app}/permissoes` | Substitui a lista inteira. O que ficar de fora é removido, inclusive dos usuários | `permissoes` (`[{"id", "codigo", "nome"}]`; mande o `id` para renomear), `perfis` (`[{"nome", "permissoes": [códigos]}]`) |
+| `GET /aplicacoes/{app}/permissoes` | Mostra as permissões da aplicação e a lista genérica em `modelo` | |
+| `PUT /aplicacoes/{app}/permissoes` | Substitui a lista inteira. O que ficar de fora é removido, inclusive dos usuários | `permissoes` (`[{"id", "codigo", "nome"}]`; mande o `id` para renomear) |
 | `GET /usuarios` | Lista usuários | `aplicacao`, `busca`, `ativo` (1/0), `pagina`, `por_pagina` (até 500) |
-| `POST /usuarios` | Cria usuário (201) | `aplicacao`, `usuario`, `senha`, opcionais `ativo`, `permissoes` (lista de códigos) ou `perfil` (nome) |
+| `POST /usuarios` | Cria usuário (201) | `aplicacao`, `usuario`, `senha`, opcionais `ativo`, `permissoes` (lista de códigos) |
 | `GET /usuarios/{id}` | Mostra um usuário | |
-| `PATCH /usuarios/{id}` | Troca senha, nome, situação ou permissões | `senha`, `usuario`, `ativo`, `permissoes` (substitui a lista) ou `perfil` |
+| `PATCH /usuarios/{id}` | Troca senha, nome, situação ou permissões | `senha`, `usuario`, `ativo`, `permissoes` (substitui a lista) |
 | `DELETE /usuarios/{id}` | Exclui o usuário | |
 | `GET /logs` | Consulta os logs | `aplicacao`, `resultado` (1/0), `dias` (padrão 7), `busca` (usuário ou IP), `pagina`, `por_pagina` |
 | `GET /logs.csv` | Os mesmos logs em CSV (separador `;`) | mesmos filtros |
@@ -384,7 +382,7 @@ A gestão da própria chave de admin e das configurações (`/v1/admin/chave-adm
 
 1. Gere a chave de admin no painel.
 2. Guarde-a como segredo no ambiente do Claude Code (variável `AUT2X_ADMIN_KEY`), junto com o endereço (`AUT2X_URL`, ex.: `https://seudominio.com.br/aut2x`). Nunca cole a chave em arquivos do repositório, que é público.
-3. Peça pelo chat, por exemplo: "crie o usuário joao.lima no Interpres" "dê o perfil Leitor para a ana.lima" ou "desative a maria.souza no AssessPro". O Claude usa a API acima.
+3. Peça pelo chat, por exemplo: "crie o usuário joao.lima no Interpres", "libere só os relatórios para a ana.lima" ou "desative a maria.souza no AssessPro". O Claude usa a API acima.
 
 Se a chave vazar, gere uma nova em **Configurações**: a anterior para de funcionar na hora.
 

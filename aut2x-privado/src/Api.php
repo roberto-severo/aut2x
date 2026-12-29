@@ -311,11 +311,11 @@ class Aut2x_Api {
 	}
 
 	public static function permissoes_obter( $ref ) {
-		return array( 200, Aut2x_Permissoes::catalogo( Aut2x_Core::exigir_app( $ref )->id ) + array( 'modelo' => Aut2x_Permissoes::modelo() ) );
+		return array( 200, array( 'permissoes' => Aut2x_Permissoes::catalogo( Aut2x_Core::exigir_app( $ref )->id ), 'modelo' => Aut2x_Permissoes::modelo() ) );
 	}
 
 	public static function permissoes_salvar( $ref ) {
-		return array( 200, Aut2x_Permissoes::salvar_catalogo( Aut2x_Core::exigir_app( $ref )->id, self::corpo() ) );
+		return array( 200, array( 'permissoes' => Aut2x_Permissoes::salvar_catalogo( Aut2x_Core::exigir_app( $ref )->id, self::corpo() ) ) );
 	}
 
 	/* -------------------------------------------------------------- usuários */
@@ -354,13 +354,13 @@ class Aut2x_Api {
 			self::param( 'usuario', '' ),
 			self::param( 'senha', '' ),
 			null === $ativo ? true : Aut2x_Core::booleano( $ativo ),
-			self::so( self::corpo(), array( 'permissoes', 'perfil' ) )
+			self::so( self::corpo(), array( 'permissoes' ) )
 		);
 		return array( 201, array( 'usuario' => Aut2x_Core::formatar_usuario( $u ) ) );
 	}
 
 	public static function usuarios_atualizar( $id ) {
-		$u = Aut2x_Core::atualizar_usuario( $id, self::so( self::corpo(), array( 'usuario', 'senha', 'ativo', 'permissoes', 'perfil' ) ) );
+		$u = Aut2x_Core::atualizar_usuario( $id, self::so( self::corpo(), array( 'usuario', 'senha', 'ativo', 'permissoes' ) ) );
 		return array( 200, array( 'usuario' => Aut2x_Core::formatar_usuario( $u ) ) );
 	}
 
