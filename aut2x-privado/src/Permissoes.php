@@ -33,15 +33,15 @@ class Aut2x_Permissoes {
 		return $lista;
 	}
 
-	/** Permissões que existem na aplicação: [{id, codigo, nome}]. */
+	/** Permissões que existem na aplicação: [{id, codigo, nome, inicial}]. */
 	public static function catalogo( $app_id ) {
 		$app_id = (int) $app_id;
 		if ( isset( self::$catalogos[ $app_id ] ) ) {
 			return self::$catalogos[ $app_id ];
 		}
 		$permissoes = array();
-		foreach ( Aut2x_Db::todos( 'SELECT id, codigo, nome FROM a2x_permissoes WHERE app_id = ? ORDER BY ordem, id', array( $app_id ) ) as $p ) {
-			$permissoes[] = array( 'id' => (int) $p->id, 'codigo' => $p->codigo, 'nome' => $p->nome );
+		foreach ( Aut2x_Db::todos( 'SELECT id, codigo, nome, inicial FROM a2x_permissoes WHERE app_id = ? ORDER BY ordem, id', array( $app_id ) ) as $p ) {
+			$permissoes[] = array( 'id' => (int) $p->id, 'codigo' => $p->codigo, 'nome' => $p->nome, 'inicial' => (bool) $p->inicial );
 		}
 		self::$catalogos[ $app_id ] = $permissoes;
 		return self::$catalogos[ $app_id ];
@@ -92,6 +92,15 @@ class Aut2x_Permissoes {
 		foreach ( $ids as $id ) {
 			Aut2x_Db::q( 'INSERT INTO a2x_usuario_permissoes (usuario_id, permissao_id) VALUES (?, ?)', array( (int) $usuario_id, (int) $id ) );
 		}
+	}
+
+	/** Define quais permissões já vêm marcadas em quem se cadastra sozinho. */
+	public static function gravar_iniciais( $app_id, $ids ) {
+		Aut2x_Db::q( 'UPDATE a2x_permissoes SET inicial = 0 WHERE app_id = ?', array( (int) $app_id ) );
+		foreach ( $ids as $id ) {
+			Aut2x_Db::q( 'UPDATE a2x_permissoes SET inicial = 1 WHERE id = ? AND app_id = ?', array( (int) $id, (int) $app_id ) );
+		}
+		unset( self::$catalogos[ (int) $app_id ] );
 	}
 
 	/* ------------------------------------------------------ salvar catálogo */

@@ -16,6 +16,7 @@ Este guia é para quem vai colocar o login do Aut2x dentro de uma aplicação, c
 - [Passo 7. Criar a tela de login e a sessão](#passo-7-criar-a-tela-de-login-e-a-sessão)
 - [Passo 8. Proteger as páginas e criar o "Sair"](#passo-8-proteger-as-páginas-e-criar-o-sair)
 - [Passo 8A. Usar as permissões do usuário](#passo-8a-usar-as-permissões-do-usuário)
+- [Passo 8B. Deixar o usuário criar a própria conta](#passo-8b-deixar-o-usuário-criar-a-própria-conta)
 - [Passo 9. Testar todos os casos](#passo-9-testar-todos-os-casos)
 - [Passo 10. Conferir a segurança antes de publicar](#passo-10-conferir-a-segurança-antes-de-publicar)
 - [Apps desktop (macOS, Windows e Linux)](#apps-desktop-macos-windows-e-linux)
@@ -51,7 +52,9 @@ Cinco ideias para guardar:
 
 Além de conferir a senha, o Aut2x devolve no login a lista de **permissões** que o administrador marcou para aquele usuário (ex.: `relatorios.ver`). O que cada uma libera na prática é decisão da **sua** aplicação: veja o [Passo 8A](#passo-8a-usar-as-permissões-do-usuário).
 
-O que a versão atual **não** faz: cadastro pelo próprio usuário, recuperação de senha e verificação em duas etapas. Quem cadastra e edita usuários é o administrador, pelo painel.
+Os usuários são cadastrados pelo administrador, no painel, ou criam a própria conta numa página do Aut2x, se o administrador ligar essa opção: veja o [Passo 8B](#passo-8b-deixar-o-usuário-criar-a-própria-conta).
+
+O que a versão atual **não** faz: recuperação de senha e verificação em duas etapas.
 
 ---
 
@@ -72,7 +75,7 @@ curl https://seu-dominio.com/aut2x/v1/status
 Resposta esperada:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.2","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.2.0","banco":"ok","schema":"3"}
 ```
 
 Se aparecer isso, o Aut2x está funcionando e o banco de dados está conectado.
@@ -99,8 +102,9 @@ Ainda no painel:
 
 1. Abra **Usuários** e clique em **Novo usuário**.
 2. Escolha a **sua aplicação**, digite um nome de usuário (ex.: `maria.souza`; de 2 a 60 caracteres, letras sem acento, números e `. _ @ -`) e uma senha de 8 a 200 caracteres.
-3. Em **Permissões**, marque as caixas do que esse usuário pode fazer. Usuário novo começa sem nenhuma.
-4. Salve. O nome de usuário é guardado em minúsculas: `Maria.Souza` e `maria.souza` são o mesmo usuário.
+3. Se quiser, informe o **e-mail** e o **celular**. São opcionais e servem para o administrador falar com a pessoa.
+4. Em **Permissões**, marque as caixas do que esse usuário pode fazer. Usuário novo começa sem nenhuma.
+5. Salve. O nome de usuário é guardado em minúsculas: `Maria.Souza` e `maria.souza` são o mesmo usuário.
 
 Dica: a tela **Testar API** do painel faz um login de teste sem precisar da chave, e mostra exemplos de código já com o endereço certo.
 
@@ -540,6 +544,42 @@ Cuidados:
 
 ---
 
+## Passo 8B. Deixar o usuário criar a própria conta
+
+Opcional. O Aut2x tem uma página de cadastro pronta para cada aplicação. A sua aplicação só precisa de um **link** na tela de login: não muda a chave, nem a chamada de login.
+
+**1. O administrador liga o cadastro** no painel, em **Cadastros › Configurar**, na linha da sua aplicação ([passo a passo](../README.md#como-ligar-numa-aplicação)). O endereço é sempre:
+
+```
+https://seu-dominio.com/aut2x/cadastro/IDENTIFICADOR-DA-APLICACAO
+```
+
+**2. Coloque o link na tela de login:**
+
+```html
+<!-- web, em qualquer linguagem -->
+<p>Ainda não tem conta? <a href="https://seu-dominio.com/aut2x/cadastro/minha-loja">Criar conta</a></p>
+```
+
+```swift
+// SwiftUI: abre no navegador da pessoa
+Link("Criar conta", destination: URL(string: "https://seu-dominio.com/aut2x/cadastro/minha-loja")!)
+```
+
+**3. Ajuste a mensagem de login recusado.** Enquanto a conta espera aprovação, o login responde `401 credenciais_invalidas`, igual ao de um usuário que não existe. Um texto que ajuda: "Usuário ou senha incorretos. Se você acabou de se cadastrar, aguarde a aprovação."
+
+O que você precisa saber:
+
+- **A página abre no Aut2x, não dentro da sua aplicação.** Ela não pode ser colocada em `iframe` e não devolve a pessoa automaticamente. Depois de aprovada, ela volta à sua tela de login e entra normalmente.
+- **A senha nunca passa pela sua aplicação no cadastro.** Ela vai direto para o Aut2x, que a guarda criptografada, sem possibilidade de leitura.
+- **O login não devolve e-mail nem celular.** A resposta continua a mesma de sempre.
+- **As permissões da conta nova** são as que o administrador marcou como iniciais, mais os ajustes feitos na aprovação.
+- **Não envie o formulário pelo seu servidor.** Os limites são por conexão, e todos os cadastros contariam como vindos do mesmo lugar. Use a página pronta.
+
+Para testar: abra o link, faça um cadastro, tente entrar (deve dar 401), aprove no painel e entre de novo.
+
+---
+
 ## Passo 9. Testar todos os casos
 
 Antes de publicar, teste cada situação e confira se a sua tela reage como esperado:
@@ -552,6 +592,7 @@ Antes de publicar, teste cada situação e confira se a sua tela reage como espe
 | Usuário que não existe | Nome inventado | A **mesma** mensagem da senha errada |
 | Usuário inativo | Desative no painel e tente entrar | A mesma mensagem da senha errada |
 | Sem permissão | Desmarque uma permissão no painel, saia e entre de novo | A ação correspondente é recusada, mesmo chamando o endereço direto |
+| Conta esperando aprovação | Cadastre-se pelo link do Passo 8B e tente entrar antes de aprovar | A mesma mensagem da senha errada |
 | Bloqueio | Erre a senha 11 vezes seguidas | "Muitas tentativas…" (dura 15 minutos) |
 | Chave errada | Troque 1 caractere de `AUT2X_KEY` | "Não foi possível entrar agora." e uma linha no log do seu servidor |
 | Aut2x fora do ar | Aponte `AUT2X_URL` para um endereço inexistente | "Não foi possível entrar agora." e **ninguém entra** |
@@ -869,7 +910,7 @@ Procure no projeto (no Xcode, **Find › Find in Project**) por `Firebase`. Anot
 | `Auth.auth().addStateDidChangeListener` | Avisa quando loga ou desloga | `@Published var usuario` (a SwiftUI atualiza sozinha) |
 | `try Auth.auth().signOut()` | Sair | `sessao.sair()` |
 | `user.uid` | Identificador do usuário | O nome de usuário devolvido pelo Aut2x |
-| `Auth.auth().createUser(...)` | Cadastro pelo próprio usuário | **Não existe.** O administrador cadastra no painel. |
+| `Auth.auth().createUser(...)` | Cadastro pelo próprio usuário | Um link para a página de cadastro do Aut2x ([Passo 8B](#passo-8b-deixar-o-usuário-criar-a-própria-conta)), ou o administrador cadastra no painel. |
 | `sendPasswordReset(withEmail:)` | Recuperar senha | **Não existe.** O administrador troca a senha no painel. |
 
 Atenção a dois pontos antes de seguir:
@@ -933,7 +974,7 @@ Se o servidor do Aut2x não tiver reescrita de URL (`mod_rewrite`), o mesmo ende
 Confere se o Aut2x está no ar e conectado ao banco. Não precisa de chave. Útil para monitoramento.
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.2","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.2.0","banco":"ok","schema":"3"}
 ```
 
 ### `POST /v1/login`
@@ -996,6 +1037,8 @@ Para criar, alterar e desativar usuários por código (sem abrir o painel), exis
 |---|---|---|
 | Sempre `403 chave_invalida` | Chave copiada errada, com espaço no fim, revogada, ou aplicação desativada | Confira a chave; no painel, veja se a aplicação está ativa. Gere nova chave se preciso. |
 | Sempre `401` com a senha certa | Usuário cadastrado em **outra** aplicação, ou inativo | Na tela **Logs** do painel, filtre pela aplicação e veja o motivo real. |
+| `401` logo depois de a pessoa se cadastrar | A conta espera aprovação | No painel, abra **Cadastros** e aprove. |
+| A página de cadastro diz que não está aberto | Cadastro desligado, aplicação desativada ou identificador errado no link | No painel, abra **Cadastros** e copie o link de novo. |
 | `404 nao_encontrado` | Endereço errado (falta o `/aut2x` ou sobra uma barra) | Teste `GET /v1/status` com o mesmo endereço base. |
 | `405 metodo_nao_permitido` | Chamada feita com GET | O login é sempre `POST`. |
 | `400 json_invalido` | Corpo montado à mão com erro | Use `json_encode`, `JSON.stringify` ou `json=` do requests. |

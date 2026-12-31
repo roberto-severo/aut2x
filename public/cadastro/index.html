@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Criar conta</title>
+<link rel="icon" href="../painel/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../painel/app.css?v=2.2.0">
+<link rel="stylesheet" href="cadastro.css?v=2.2.0">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="lg" viewBox="0 0 64 64">
+   <rect width="64" height="64" rx="15" fill="#111827"/>
+   <rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="1.5"/>
+   <path d="M17 46 29.2 16.5h5.6L47 46" fill="none" stroke="#F59E0B" stroke-width="6.2" stroke-linejoin="round" stroke-linecap="round"/>
+   <path d="M23.4 36.2h17.2" stroke="#F59E0B" stroke-width="5.4" stroke-linecap="round"/>
+   <text x="44.5" y="20.5" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="11.5" fill="#ffffff" letter-spacing="-.3">2x</text>
+   <rect x="17" y="51.5" width="13" height="3.6" rx="1.8" fill="#F59E0B"/>
+  </symbol>
+ </defs>
+</svg>
+
+<main class="cad">
+ <div class="cad-topo"><span class="ini" id="cini" hidden></span><div><small>Cadastro</small><b id="capp">Aut2x</b></div></div>
+ <div class="card" id="caixa" aria-live="polite"><p class="hint">Carregando…</p></div>
+ <p class="cad-pe"><svg aria-hidden="true"><use href="#lg"/></svg>Contas protegidas pelo Aut2x</p>
+</main>
+
+<template id="t-form">
+ <h1>Criar sua conta</h1>
+ <p class="hint" id="cintro"></p>
+ <form id="fcad" novalidate>
+  <div class="field"><label for="cu">Nome de usuário</label><input id="cu" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: maria.souza" required><span class="hint">Sem acentos nem espaços. É com ele que você entra.</span></div>
+  <div class="field"><label for="ce">E-mail</label><input id="ce" type="email" maxlength="190" autocomplete="email" required><span class="hint" id="cehint" hidden>Vamos enviar um link para confirmar que ele é seu.</span></div>
+  <div class="field"><label for="cc">Celular com DDD</label><input id="cc" type="tel" maxlength="20" autocomplete="tel" placeholder="(11) 99999-8888" required></div>
+  <div class="field"><label for="cs">Senha</label><input id="cs" type="password" minlength="8" maxlength="200" autocomplete="new-password" required><span class="hint">Mínimo de 8 caracteres. Guarde bem: não há como recuperar a senha, só trocar por outra.</span></div>
+  <div class="field"><label for="cs2">Repita a senha</label><input id="cs2" type="password" maxlength="200" autocomplete="new-password" required></div>
+  <p class="cofre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span><b>Só você sabe a sua senha.</b> Ela é guardada criptografada, de um jeito que não dá para desfazer. Ninguém consegue vê-la no Aut2x, nem o administrador.</span></p>
+  <div class="mel" aria-hidden="true"><label for="csite">Não preencha</label><input id="csite" tabindex="-1" autocomplete="off"></div>
+  <div class="field soma"><label for="cap" id="cperg"></label><input id="cap" inputmode="numeric" maxlength="2" autocomplete="off" required></div>
+  <details class="lgpd"><summary>Aviso de privacidade (LGPD)</summary>
+   <p><b>O que guardamos:</b> nome de usuário, e-mail, celular, a data do seu aceite e a senha criptografada, que ninguém consegue ler. O endereço IP é usado para evitar abusos e fica no registro de acessos.</p>
+   <p><b>Para quê:</b> criar e proteger a sua conta em <span data-app></span> e falar com você sobre a conta. Não usamos os dados para propaganda.</p>
+   <p><b>Quem vê:</b> o administrador do Aut2x. Os dados ficam na nossa hospedagem e não são vendidos.</p>
+   <p><b>Por quanto tempo:</b> enquanto a conta existir. <span data-conf hidden>Pedidos sem confirmação do e-mail são apagados depois de 24 horas.</span> Pedidos recusados são apagados na hora.</p>
+   <p><b>Seus direitos:</b> você pode pedir para ver, corrigir ou apagar seus dados e retirar o aceite. Fale com <span id="ccont">o administrador da aplicação</span>. Sem esses dados não é possível manter a conta.</p>
+  </details>
+  <label class="chk"><input type="checkbox" id="cac"><span>Li o aviso de privacidade e concordo com o uso dos meus dados para criar a conta.</span></label>
+  <div class="errtxt" id="cerr" role="alert"></div>
+  <button class="btn pri larg">Criar conta</button>
+ </form>
+</template>
+<script src="cadastro.js?v=2.2.0"></script>
+</body>
+</html>

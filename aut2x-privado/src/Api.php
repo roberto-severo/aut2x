@@ -3,6 +3,7 @@
  * Roteador e endpoints da API do Aut2x.
  *
  *   POST /v1/login                         cabeçalho X-Aut2x-Key (aplicações)
+ *   /v1/cadastro/{app}, /v1/confirmacao    página de cadastro (público, só se a aplicação liberar)
  *   /v1/admin/...                          cabeçalho X-Aut2x-Admin-Key, ou sessão do painel + X-CSRF-Token
  *   /v1/painel/...                         login do painel
  */
@@ -20,6 +21,11 @@ class Aut2x_Api {
 			array( 'GET', '#^/v1/status$#', 'status', 'publico' ),
 			array( 'POST', '#^/v1/login$#', 'login', 'publico' ),
 
+			array( 'GET', '#^/v1/cadastro/([a-z0-9-]+)$#', 'cadastro_abrir', 'publico' ),
+			array( 'POST', '#^/v1/cadastro/([a-z0-9-]+)$#', 'cadastro_pedir', 'publico' ),
+			array( 'POST', '#^/v1/confirmacao/ver$#', 'confirmacao_ver', 'publico' ),
+			array( 'POST', '#^/v1/confirmacao$#', 'confirmacao_confirmar', 'publico' ),
+
 			array( 'GET', '#^/v1/painel/estado$#', 'painel_estado', 'publico' ),
 			array( 'POST', '#^/v1/painel/instalar$#', 'painel_instalar', 'publico' ),
 			array( 'POST', '#^/v1/painel/entrar$#', 'painel_entrar', 'publico' ),
@@ -35,6 +41,12 @@ class Aut2x_Api {
 
 			array( 'GET', '#^/v1/admin/aplicacoes/([a-z0-9-]+)/permissoes$#', 'permissoes_obter', 'admin' ),
 			array( 'PUT|POST', '#^/v1/admin/aplicacoes/([a-z0-9-]+)/permissoes$#', 'permissoes_salvar', 'admin' ),
+
+			array( 'PUT|POST', '#^/v1/admin/aplicacoes/([a-z0-9-]+)/cadastro$#', 'cadastro_configurar', 'admin' ),
+			array( 'GET', '#^/v1/admin/cadastros$#', 'cadastros_listar', 'admin' ),
+			array( 'POST', '#^/v1/admin/cadastros/(\d+)/aprovar$#', 'cadastros_aprovar', 'admin' ),
+			array( 'DELETE', '#^/v1/admin/cadastros/(\d+)$#', 'cadastros_recusar', 'admin' ),
+			array( 'POST', '#^/v1/admin/email-teste$#', 'email_testar', 'sessao' ),
 
 			array( 'GET', '#^/v1/admin/usuarios$#', 'usuarios_listar', 'admin' ),
 			array( 'POST', '#^/v1/admin/usuarios$#', 'usuarios_criar', 'admin' ),
@@ -318,6 +330,51 @@ class Aut2x_Api {
 		return array( 200, array( 'permissoes' => Aut2x_Permissoes::salvar_catalogo( Aut2x_Core::exigir_app( $ref )->id, self::corpo() ) ) );
 	}
 
+	/* -------------------------------------- cadastro pelo próprio usuário */
+
+	public static function cadastro_abrir( $ref ) {
+		return array( 200, Aut2x_Cadastro::abrir( $ref ) );
+	}
+
+	public static function cadastro_pedir( $ref ) {
+		return array( 201, Aut2x_Cadastro::pedir( $ref, self::corpo() ) );
+	}
+
+	public static function confirmacao_ver() {
+		return array( 200, Aut2x_Cadastro::ver( self::param( 'token', '' ) ) );
+	}
+
+	public static function confirmacao_confirmar() {
+		return array( 200, Aut2x_Cadastro::confirmar( self::param( 'token', '' ) ) );
+	}
+
+	public static function cadastro_configurar( $ref ) {
+		$a = Aut2x_Cadastro::configurar( Aut2x_Core::exigir_app( $ref ), self::so( self::corpo(), array( 'aberto', 'aprovacao', 'confirma_email', 'iniciais' ) ) );
+		return array( 200, array( 'aplicacao' => Aut2x_Core::formatar_app( $a ) ) );
+	}
+
+	public static function cadastros_listar() {
+		return array( 200, array( 'cadastros' => Aut2x_Cadastro::pendentes( self::app_do_filtro() ) ) );
+	}
+
+	public static function cadastros_aprovar( $id ) {
+		list( $u, $avisado ) = Aut2x_Cadastro::aprovar( $id, self::so( self::corpo(), array( 'permissoes' ) ) );
+		return array( 201, array( 'usuario' => Aut2x_Core::formatar_usuario( $u ), 'avisado' => $avisado ) );
+	}
+
+	public static function cadastros_recusar( $id ) {
+		return array( 200, array( 'recusado' => true, 'usuario' => Aut2x_Cadastro::recusar( $id )->usuario ) );
+	}
+
+	public static function email_testar() {
+		$para = Aut2x_Core::email( self::param( 'para', '' ) );
+		if ( null === $para ) {
+			throw new Aut2x_Erro( 'email_invalido', 'Informe o e-mail que vai receber o teste.' );
+		}
+		Aut2x_Cadastro::testar_email( $para );
+		return array( 200, array( 'ok' => true ) );
+	}
+
 	/* -------------------------------------------------------------- usuários */
 
 	public static function usuarios_listar() {
@@ -354,13 +411,14 @@ class Aut2x_Api {
 			self::param( 'usuario', '' ),
 			self::param( 'senha', '' ),
 			null === $ativo ? true : Aut2x_Core::booleano( $ativo ),
-			self::so( self::corpo(), array( 'permissoes' ) )
+			self::so( self::corpo(), array( 'permissoes' ) ),
+			self::so( self::corpo(), array( 'email', 'celular' ) )
 		);
 		return array( 201, array( 'usuario' => Aut2x_Core::formatar_usuario( $u ) ) );
 	}
 
 	public static function usuarios_atualizar( $id ) {
-		$u = Aut2x_Core::atualizar_usuario( $id, self::so( self::corpo(), array( 'usuario', 'senha', 'ativo', 'permissoes' ) ) );
+		$u = Aut2x_Core::atualizar_usuario( $id, self::so( self::corpo(), array( 'usuario', 'senha', 'ativo', 'permissoes', 'email', 'celular' ) ) );
 		return array( 200, array( 'usuario' => Aut2x_Core::formatar_usuario( $u ) ) );
 	}
 
@@ -482,8 +540,10 @@ class Aut2x_Api {
 				'limite_tentativas' => (int) Aut2x_Db::opcao( 'limite_tentativas', 10 ),
 				'retencao_dias'     => (int) Aut2x_Db::opcao( 'retencao_dias', 180 ),
 				'cabecalho_ip'      => (string) Aut2x_Db::opcao( 'cabecalho_ip', '' ),
+				'contato_privacidade' => (string) Aut2x_Db::opcao( 'contato_privacidade', '' ),
 				'fuso'              => (string) aut2x_config( 'fuso', 'America/Sao_Paulo' ),
 				'versao'            => AUT2X_VERSAO,
+				'email'             => Aut2x_Email::situacao(),
 			),
 		);
 	}
@@ -498,6 +558,9 @@ class Aut2x_Api {
 		}
 		if ( isset( $c['cabecalho_ip'] ) ) {
 			Aut2x_Db::salvar_opcao( 'cabecalho_ip', preg_replace( '/[^A-Za-z0-9-]/', '', (string) $c['cabecalho_ip'] ) );
+		}
+		if ( isset( $c['contato_privacidade'] ) ) {
+			Aut2x_Db::salvar_opcao( 'contato_privacidade', Aut2x_Core::texto( $c['contato_privacidade'], 190 ) );
 		}
 		return self::config_obter();
 	}

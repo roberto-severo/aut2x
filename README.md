@@ -37,20 +37,23 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 - **Autorização (desde a v2.1.0).** O administrador marca as permissões de cada usuário e o login aprovado devolve a lista. O que cada permissão significa é a aplicação que decide. Veja [Permissões](#permissões-autorização).
 - Cada aplicação cadastrada tem sua própria **chave de API**, enviada no cabeçalho `X-Aut2x-Key`.
 - Usuários são identificados por nome de usuário e senha, **únicos por aplicação** (o mesmo nome pode existir em aplicações diferentes, com senhas independentes).
-- Só o administrador cadastra e edita aplicações e usuários, pelo painel ou pela API de administração.
+- O administrador cadastra e edita aplicações e usuários, pelo painel ou pela API de administração.
+- **Cadastro pelo próprio usuário (desde a v2.2),** desligado por padrão e com aprovação do administrador. Veja [Cadastro pelo próprio usuário](#cadastro-pelo-próprio-usuário).
 - **Logs** de tentativas de login, com visualização geral e por aplicação.
 - Sem recuperação de senha e sem verificação em duas etapas nesta versão.
 
 ## Modelo do banco
 
-O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria sete tabelas (todas com prefixo `a2x_`, datas em UTC):
+O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria nove tabelas (todas com prefixo `a2x_`, datas em UTC):
 
 | Tabela | Conteúdo |
 |---|---|
-| `a2x_apps` | Aplicações: identificador, nome, cor, hash SHA-256 da chave de API, se está ativa. |
-| `a2x_usuarios` | Usuários de cada aplicação: nome (único por aplicação), hash da senha (`password_hash`), situação, último acesso. |
-| `a2x_permissoes` | Catálogo de permissões de cada aplicação: código (ex.: `registros.ver`), nome e ordem. |
+| `a2x_apps` | Aplicações: identificador, nome, cor, hash SHA-256 da chave de API, se está ativa, se o cadastro está aberto e se espera aprovação. |
+| `a2x_usuarios` | Usuários de cada aplicação: nome (único por aplicação), hash da senha (`password_hash`), e-mail, celular, data do aceite de privacidade, situação, último acesso. |
+| `a2x_permissoes` | Catálogo de permissões de cada aplicação: código (ex.: `registros.ver`), nome, ordem e se já vem marcada em quem se cadastra sozinho. |
 | `a2x_usuario_permissoes` | Permissões marcadas para cada usuário. É o que o login devolve. |
+| `a2x_cadastros` | Contas pedidas pelos próprios usuários, enquanto esperam aprovação. |
+| `a2x_cadastro_eventos` | Contagem para os limites do cadastro. Apagada depois de 2 dias. |
 | `a2x_logs` | Cada tentativa de login: data, aplicação, usuário, sucesso, motivo real, IP e origem (`api`, `teste`, `admin`, `painel`). |
 | `a2x_admins` | Administradores do painel. |
 | `a2x_opcoes` | Configurações (limite de tentativas, retenção de logs, hash da chave de admin). |
@@ -87,8 +90,10 @@ No fim, as pastas da sua conta devem ficar assim:
 │   ├── schema.sql
 │   └── src/
 │       ├── Api.php
+│       ├── Cadastro.php
 │       ├── Core.php
 │       ├── Db.php
+│       ├── Email.php
 │       ├── Erro.php
 │       ├── Permissoes.php
 │       └── Sessao.php
@@ -98,6 +103,10 @@ No fim, as pastas da sua conta devem ficar assim:
             └── aut2x/            ← parte PÚBLICA
                 ├── .htaccess     ← arquivo oculto
                 ├── index.php
+                ├── cadastro/         ← página de cadastro do usuário
+                │   ├── cadastro.css
+                │   ├── cadastro.js
+                │   └── index.html
                 └── painel/
                     ├── app.css
                     ├── app.js
@@ -197,11 +206,11 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.1.2","banco":"ok","schema":"2"}
+{"ok":true,"servico":"Aut2x","versao":"2.2.0","banco":"ok","schema":"3"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
-- `"schema":"2"` quer dizer que as tabelas foram criadas (isso acontece sozinho nesse primeiro acesso).
+- `"schema":"3"` quer dizer que as tabelas foram criadas (isso acontece sozinho nesse primeiro acesso).
 
 Se aparecer outra coisa, veja [Se algo der errado](#se-algo-der-errado).
 
@@ -243,7 +252,8 @@ Atualize primeiro a parte privada e depois a pública, porque o painel novo depe
 
 - **Parte pública:** com a opção A, abra **Avançado › Git** no hPanel e clique em **Implantar**. Com a opção B, envie de novo o conteúdo da pasta `public` do zip novo para `public_html/aut2x`.
 - **Parte privada:** baixe o zip novo, extraia na raiz da conta (como no passo 3) e confirme a substituição dos arquivos. O seu `config.php` não é afetado, porque o zip não traz esse arquivo. Apague a pasta `public` extraída se usa a opção A.
-- **Banco de dados:** não precisa fazer nada. No primeiro acesso depois da atualização, o Aut2x cria sozinho as tabelas que faltam, sem alterar as existentes.
+- **Banco de dados:** não precisa fazer nada. No primeiro acesso depois da atualização, o Aut2x cria sozinho as tabelas e colunas que faltam, sem mexer nos dados.
+- **Da v2.1 para a v2.2 (cadastro pelo próprio usuário):** nada muda até você ligar o cadastro em alguma aplicação. O `config.php` não precisa de alteração. Os usuários atuais ficam sem e-mail e celular, que podem ser preenchidos no painel.
 - **Da v2.0 para a v2.1 (permissões):** as aplicações que já existem ficam **sem autorização**. Mantêm a mesma chave, os mesmos usuários e a mesma resposta de login, sem o campo `permissoes`, e não precisam mudar nada. Para usar autorização em uma delas, abra **Permissões** no painel, clique em **Usar a lista genérica** e salve.
 
 ## API de login (usada pelas aplicações)
@@ -329,6 +339,97 @@ Alguns detalhes:
 - Renomear um código mantém a permissão nos usuários, mas a aplicação passa a receber o nome novo. Remover um código tira a permissão de todos.
 - `usuarios.gerir` e as demais são só códigos para a sua aplicação. Nenhuma dá acesso ao painel do Aut2x.
 
+## Cadastro pelo próprio usuário
+
+Desde a v2.2, a pessoa pode criar a própria conta numa página do Aut2x, sem o administrador digitar nada. Vem **desligado em todas as aplicações**: ligue só onde quiser. Chaves, usuários e login das aplicações continuam iguais.
+
+![Página de cadastro](docs/img/cadastro.png)
+
+### Como funciona, do começo ao fim
+
+1. A pessoa abre o link de cadastro da aplicação, por exemplo `https://seudominio.com.br/aut2x/cadastro/interpres`.
+2. Preenche nome de usuário, e-mail, celular com DDD, senha e a repetição da senha, resolve o CAPTCHA (uma soma) e aceita o aviso de privacidade.
+3. O pedido aparece no painel, na tela **Cadastros**, com um número no menu. Até ser aprovado, o login dela é recusado como o de qualquer usuário inexistente.
+4. O administrador confere, ajusta as permissões e clica em **Aprovar**. A partir daí ela entra com o usuário e a senha que escolheu. Em **Recusar**, o pedido e os dados são apagados.
+
+![Tela Cadastros](docs/img/cadastros.png)
+
+### Como ligar numa aplicação
+
+1. No painel, abra **Configurações** e preencha **Contato do aviso de privacidade**: um e-mail ou telefone para onde a pessoa pode pedir correção ou exclusão dos dados. Ele fica visível na página. Se ficar vazio, a página manda falar com o administrador da aplicação.
+2. Abra **Cadastros**. Na lista **Cadastro aberto por aplicação**, clique em **Configurar** na aplicação.
+3. Marque **Deixar o usuário criar a própria conta**.
+4. Deixe marcado **Esperar a minha aprovação antes de liberar o acesso**. É o padrão. Se desmarcar, a conta já nasce valendo.
+5. Se a aplicação usa permissões, marque as que devem vir por padrão em quem se cadastra. Sem nenhuma marcada, a conta nova não pode fazer nada além de entrar.
+6. Salve e clique em **Copiar link**. Divulgue o link ou coloque na tela de login da aplicação ([como fazer](documentacao/README.md#passo-8b-deixar-o-usuário-criar-a-própria-conta)).
+
+![Configurar o cadastro de uma aplicação](docs/img/cadastro-configurar.png)
+
+Para desligar, desmarque a mesma caixa. O link passa a dizer que o cadastro não está aberto. Quem já tem conta não é afetado, e os pedidos em espera continuam na lista.
+
+### Como aprovar ou recusar
+
+- Na tela **Cadastros**, confira nome, e-mail e celular. O Aut2x destaca dois sinais de conta repetida: **o mesmo celular** de um usuário que já existe e **vários pedidos da mesma conexão**.
+- **Aprovar** abre as permissões, já com as iniciais marcadas. Mude o que quiser antes de confirmar.
+- Sem envio de e-mail configurado, a pessoa **não recebe aviso**: avise pelo e-mail ou celular que ela informou.
+- **Recusar** apaga o pedido. A pessoa também não é avisada e pode tentar de novo.
+
+### O que impede robôs e contas em excesso
+
+| Proteção | Regra |
+|---|---|
+| CAPTCHA | Uma soma, com um dos números por extenso. Cada pergunta vale uma vez e por até 1 hora. Resposta em menos de 3 segundos é recusada. |
+| Campo armadilha | Um campo invisível para pessoas. Se vier preenchido, o pedido é descartado, e o robô recebe uma resposta de sucesso. |
+| Limite por conexão | 3 cadastros por hora e 20 envios do formulário por hora, contando os errados. |
+| Limite por aplicação | 30 cadastros por dia. |
+| Uma conta por e-mail | Em cada aplicação. `ana+1@…` conta como `ana@…` e, no Gmail, os pontos são ignorados. |
+| Aprovação do administrador | Nada entra sem ela, enquanto estiver ligada. |
+
+O CAPTCHA simples barra robôs comuns, mas um feito sob medida para o Aut2x consegue resolver a soma. Quem segura esse caso são os limites e a aprovação. Sem confirmação por e-mail, o Aut2x também não tem como saber se o e-mail informado é mesmo da pessoa. Leve isso em conta antes de tirar a aprovação.
+
+Os limites são constantes no começo de [`Cadastro.php`](aut2x-privado/src/Cadastro.php). Se o site estiver atrás do Cloudflare, preencha o cabeçalho com o IP real em **Configurações**; sem isso, todos os visitantes contam como uma conexão só.
+
+### Senha e dados pessoais (LGPD)
+
+- **Senha:** é guardada com `password_hash` (bcrypt), uma criptografia que não tem volta. Nem o administrador, nem quem abrir o banco consegue ler a senha. O administrador só consegue **trocar** por outra. A página avisa isso à pessoa.
+- **O que é guardado:** nome de usuário, e-mail, celular e a data do aceite. O endereço IP fica no pedido só enquanto ele espera aprovação, e por até 2 dias na contagem dos limites. Os logins vão para os logs, com IP, pelo prazo definido em **Configurações**.
+- **Aceite:** sem marcar o aviso de privacidade, o cadastro não é enviado. A data fica em `a2x_usuarios.consentimento_em`.
+- **Exclusão:** excluir o usuário no painel apaga o e-mail, o celular e o aceite. Os logs de login ficam até o fim do prazo de retenção.
+- O texto do aviso está em [`public/cadastro/index.html`](public/cadastro/index.html). É um texto padrão: vale pedir a revisão de quem cuida da parte jurídica.
+
+### E-mail e celular no cadastro feito pelo administrador
+
+Em **Usuários › Novo usuário** há os campos **E-mail** e **Celular com DDD**, opcionais. Nos usuários que já existem, use **Adicionar contato** ou **Editar contato**, embaixo do nome. A busca da tela também procura por e-mail e celular. Esses dados não vão na resposta do login.
+
+![Novo usuário](docs/img/usuario-novo.png)
+
+O celular é guardado no formato internacional (`+5511999998888`). Números de fora do Brasil precisam começar com `+`.
+
+### Confirmação por e-mail (opcional, desligada)
+
+O Aut2x também sabe exigir que a pessoa confirme o e-mail por um link antes de o pedido chegar a você. Está desligado, e o cadastro funciona sem isso. Para ligar no futuro:
+
+1. No hPanel, em **E-mails**, crie uma caixa só para isso, como `cadastro@seudominio.com.br`. As caixas gratuitas do Hostinger enviam até 100 mensagens por dia, e o Aut2x para em 90.
+2. No `config.php` do servidor, copie do [`config.example.php`](aut2x-privado/config.example.php) os itens `url` e `email` e preencha com o endereço do Aut2x, a caixa e a senha dela. A senha fica só nesse arquivo: nunca no painel, no GitHub ou no chat.
+3. Se quiser receber um e-mail a cada pedido novo, preencha `avisar` com o seu endereço.
+4. No painel, em **Configurações › Envio de e-mail**, mande um teste.
+5. Em **Cadastros › Configurar**, marque **Exigir a confirmação do e-mail por link**. Essa caixa só aparece com o envio configurado.
+
+O link vale 24 horas. Pedidos não confirmados são apagados na limpeza diária. Com o envio configurado, a pessoa também recebe um e-mail quando a conta é aprovada.
+
+### Endereços da API usados pela página
+
+A página já cuida de tudo. Estes endereços são públicos, não usam chave e só respondem nas aplicações com o cadastro ligado:
+
+| Método e caminho | O que faz | Resposta |
+|---|---|---|
+| `GET /v1/cadastro/{app}` | Dados da página e uma pergunta nova | 200 com `aplicacao`, `aprovacao`, `confirma_email`, `contato`, `captcha` (`token`, `pergunta`) |
+| `POST /v1/cadastro/{app}` | Envia o cadastro: `usuario`, `email`, `celular`, `senha`, `aceite` (true), `captcha`, `captcha_token` | 201 com `estado`: `aprovacao`, `pronto` ou `email` |
+| `POST /v1/confirmacao/ver` | Mostra o pedido do link de confirmação (`token`) | 200 com `estado`, `usuario`, `aplicacao` |
+| `POST /v1/confirmacao` | Confirma o e-mail (`token`) | 200 com `estado` |
+
+Erros: 404 `cadastro_fechado` ou `link_invalido`; 400 `captcha_incorreto`, `captcha_expirado`, `usuario_invalido`, `email_invalido`, `celular_invalido`, `senha_invalida`, `aceite_obrigatorio`; 409 `usuario_existente`, `email_existente`; 429 `limite_cadastros`, `muitas_tentativas`; 503 `email_indisponivel`.
+
 ## API de administração
 
 Serve para gerir aplicações e usuários sem abrir o painel, inclusive pedindo ao Claude pelo chat. Fica desligada até você gerar a chave em **Configurações › Gerar chave de admin** no painel. A chave (`a2xadm_` + 40 hexadecimais) aparece uma vez; o servidor guarda só o hash. Quem tem essa chave controla todos os usuários: trate-a como uma senha.
@@ -346,10 +447,14 @@ Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://seudomi
 | `GET /aplicacoes/{app}/permissoes` | Mostra as permissões da aplicação e a lista genérica em `modelo` | |
 | `PUT /aplicacoes/{app}/permissoes` | Substitui a lista inteira. O que ficar de fora é removido, inclusive dos usuários | `permissoes` (`[{"id", "codigo", "nome"}]`; mande o `id` para renomear) |
 | `GET /usuarios` | Lista usuários | `aplicacao`, `busca`, `ativo` (1/0), `pagina`, `por_pagina` (até 500) |
-| `POST /usuarios` | Cria usuário (201) | `aplicacao`, `usuario`, `senha`, opcionais `ativo`, `permissoes` (lista de códigos) |
+| `POST /usuarios` | Cria usuário (201) | `aplicacao`, `usuario`, `senha`, opcionais `ativo`, `email`, `celular`, `permissoes` (lista de códigos) |
 | `GET /usuarios/{id}` | Mostra um usuário | |
-| `PATCH /usuarios/{id}` | Troca senha, nome, situação ou permissões | `senha`, `usuario`, `ativo`, `permissoes` (substitui a lista) |
+| `PATCH /usuarios/{id}` | Troca senha, nome, contato, situação ou permissões | `senha`, `usuario`, `email`, `celular` (vazio apaga), `ativo`, `permissoes` (substitui a lista) |
 | `DELETE /usuarios/{id}` | Exclui o usuário | |
+| `PUT /aplicacoes/{app}/cadastro` | Liga e configura o cadastro pelo próprio usuário | `aberto`, `aprovacao`, `confirma_email` (true/false), `iniciais` (lista de códigos) |
+| `GET /cadastros` | Lista os pedidos esperando aprovação | `aplicacao` |
+| `POST /cadastros/{id}/aprovar` | Aprova e cria o usuário (201) | opcional `permissoes`; sem ele, valem as iniciais |
+| `DELETE /cadastros/{id}` | Recusa e apaga o pedido | |
 | `GET /logs` | Consulta os logs | `aplicacao`, `resultado` (1/0), `dias` (padrão 7), `busca` (usuário ou IP), `pagina`, `por_pagina` |
 | `GET /logs.csv` | Os mesmos logs em CSV (separador `;`) | mesmos filtros |
 | `GET /resumo` | Totais, série diária e falhas recentes | `dias` (padrão 7) |
@@ -428,8 +533,8 @@ A primeira versão (v1.0.0) foi um plugin WordPress. Ela foi substituída por es
 
 ## Roadmap
 
-1. **v2 (atual):** autenticação por aplicação, chaves de API, painel administrativo, logs, API de administração e autorização (permissões por usuário devolvidas no login), em PHP puro.
-2. **Cadastro pelo próprio usuário**, protegido por captcha simples (soma).
+1. **v2 (atual):** autenticação por aplicação, chaves de API, painel administrativo, logs, API de administração e autorização (permissões por usuário devolvidas no login) e cadastro pelo próprio usuário, em PHP puro.
+2. **Confirmação por e-mail ligada** no cadastro. O código está pronto, falta a caixa de envio.
 3. **Recuperação de senha.**
 
 ## Identidade visual

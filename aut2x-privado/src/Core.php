@@ -138,6 +138,7 @@ class Aut2x_Core {
 			'chave_criada_em' => self::iso( $a->chave_criada_em ),
 			'criada_em'       => self::iso( $a->criada_em ),
 			'permissoes'      => Aut2x_Permissoes::catalogo( $a->id ),
+			'cadastro'        => array( 'aberto' => (bool) $a->cadastro_aberto, 'aprovacao' => (bool) $a->cadastro_aprovacao, 'confirma_email' => (bool) $a->cadastro_confirma ),
 		);
 	}
 
@@ -277,6 +278,8 @@ class Aut2x_Core {
 			'id'            => (int) $u->id,
 			'usuario'       => $u->usuario,
 			'aplicacao'     => $slug,
+			'email'         => $u->email,
+			'celular'       => $u->celular,
 			'ativo'         => (bool) $u->ativo,
 			'criado_em'     => self::iso( $u->criado_em ),
 			'atualizado_em' => self::iso( $u->atualizado_em ),
@@ -310,8 +313,13 @@ class Aut2x_Core {
 			$p[] = self::booleano( $f['ativo'] ) ? 1 : 0;
 		}
 		if ( isset( $f['busca'] ) && '' !== trim( (string) $f['busca'] ) ) {
-			$w[] = 'u.usuario LIKE ?';
-			$p[] = '%' . addcslashes( self::normalizar_usuario( $f['busca'] ), '%_\\' ) . '%';
+			$b   = '%' . addcslashes( self::normalizar_usuario( $f['busca'] ), '%_\\' ) . '%';
+			$n   = preg_replace( '/\D+/', '', (string) $f['busca'] );
+			$w[] = '(u.usuario LIKE ? OR u.email LIKE ?' . ( strlen( $n ) >= 4 ? ' OR u.celular LIKE ?' : '' ) . ')';
+			array_push( $p, $b, $b );
+			if ( strlen( $n ) >= 4 ) {
+				$p[] = '%' . $n . '%';
+			}
 		}
 		$lim   = isset( $f['limite'] ) ? max( 1, min( 500, (int) $f['limite'] ) ) : 100;
 		$off   = isset( $f['offset'] ) ? max( 0, (int) $f['offset'] ) : 0;
@@ -334,7 +342,57 @@ class Aut2x_Core {
 		}
 	}
 
-	public static function criar_usuario( $app_ref, $usuario, $senha, $ativo = true, $autorizacao = array() ) {
+	/** Valida e normaliza. '' vira null (sem e-mail). */
+	public static function email( $v ) {
+		$v = is_scalar( $v ) ? mb_strtolower( trim( (string) $v ), 'UTF-8' ) : '';
+		if ( '' === $v ) {
+			return null;
+		}
+		if ( strlen( $v ) > 190 || ! filter_var( $v, FILTER_VALIDATE_EMAIL ) ) {
+			throw new Aut2x_Erro( 'email_invalido', 'E-mail inválido.' );
+		}
+		return $v;
+	}
+
+	/** Mesma caixa, mesma chave: ignora o "+apelido" e, no Gmail, os pontos. */
+	public static function email_chave( $email ) {
+		if ( null === $email ) {
+			return null;
+		}
+		list( $nome, $dominio ) = explode( '@', $email, 2 );
+		$base = explode( '+', $nome )[0];
+		$nome = '' === $base ? $nome : $base;
+		if ( in_array( $dominio, array( 'gmail.com', 'googlemail.com' ), true ) ) {
+			$nome    = str_replace( '.', '', $nome );
+			$dominio = 'gmail.com';
+		}
+		return $nome . '@' . $dominio;
+	}
+
+	/** Celular com DDD (Brasil) ou número internacional começando com +. '' vira null. */
+	public static function celular( $v ) {
+		$v = is_scalar( $v ) ? trim( (string) $v ) : '';
+		if ( '' === $v ) {
+			return null;
+		}
+		$n = preg_replace( '/\D+/', '', $v );
+		if ( '+' !== $v[0] ) {
+			$n = '55' . ltrim( $n, '0' );
+		}
+		$ok = 0 === strpos( $n, '55' ) ? preg_match( '/^55[1-9][1-9]9\d{8}$/', $n ) : preg_match( '/^[1-9]\d{7,14}$/', $n );
+		if ( ! $ok ) {
+			throw new Aut2x_Erro( 'celular_invalido', 'Celular inválido: informe o DDD e os 9 dígitos, por exemplo (11) 99999-8888.' );
+		}
+		return '+' . $n;
+	}
+
+	private static function exigir_email_livre( $app_id, $email, $menos_id = 0 ) {
+		if ( null !== $email && Aut2x_Db::um( 'SELECT id FROM a2x_usuarios WHERE app_id = ? AND email_chave = ? AND id <> ?', array( $app_id, self::email_chave( $email ), $menos_id ) ) ) {
+			throw new Aut2x_Erro( 'email_existente', 'Já existe um usuário com este e-mail nesta aplicação.', 409 );
+		}
+	}
+
+	public static function criar_usuario( $app_ref, $usuario, $senha, $ativo = true, $autorizacao = array(), $contato = array() ) {
 		$a       = self::exigir_app( $app_ref );
 		$usuario = self::normalizar_usuario( $usuario );
 		self::validar_nome_usuario( $usuario );
@@ -343,10 +401,16 @@ class Aut2x_Core {
 			throw new Aut2x_Erro( 'usuario_existente', 'O usuário "' . $usuario . '" já existe em ' . $a->nome . '.', 409 );
 		}
 		$ids   = Aut2x_Permissoes::ids_do_pedido( $a->id, $autorizacao );
+		$email = self::email( isset( $contato['email'] ) ? $contato['email'] : '' );
+		$cel   = self::celular( isset( $contato['celular'] ) ? $contato['celular'] : '' );
+		self::exigir_email_livre( $a->id, $email );
 		$linha = array(
 			'app_id'        => $a->id,
 			'usuario'       => $usuario,
 			'senha_hash'    => password_hash( (string) $senha, PASSWORD_DEFAULT ),
+			'email'         => $email,
+			'email_chave'   => self::email_chave( $email ),
+			'celular'       => $cel,
 			'ativo'         => $ativo ? 1 : 0,
 			'criado_em'     => self::agora(),
 			'atualizado_em' => self::agora(),
@@ -380,6 +444,14 @@ class Aut2x_Core {
 				}
 				$c['usuario'] = $novo;
 			}
+		}
+		if ( array_key_exists( 'email', $d ) ) {
+			$c['email']       = self::email( $d['email'] );
+			$c['email_chave'] = self::email_chave( $c['email'] );
+			self::exigir_email_livre( $u->app_id, $c['email'], $u->id );
+		}
+		if ( array_key_exists( 'celular', $d ) ) {
+			$c['celular'] = self::celular( $d['celular'] );
 		}
 		$ids = Aut2x_Permissoes::ids_do_pedido( $u->app_id, $d );
 		if ( $c || null !== $ids ) {
@@ -600,6 +672,7 @@ class Aut2x_Core {
 			return;
 		}
 		Aut2x_Db::salvar_opcao( 'ultima_limpeza', time() );
+		Aut2x_Cadastro::limpar();
 		$dias = (int) Aut2x_Db::opcao( 'retencao_dias', 180 );
 		if ( $dias > 0 ) {
 			Aut2x_Db::q( 'DELETE FROM a2x_logs WHERE criado_em < ?', array( self::antes( $dias * 86400 ) ) );
