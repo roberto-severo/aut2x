@@ -44,5 +44,11 @@ if ( 0 === strpos( $rota, '/v1/' ) || '/v1' === $rota ) {
 	exit;
 }
 
+// Link curto da página de cadastro: /cadastro/interpres
+if ( preg_match( '#^/cadastro/([a-z0-9-]+)/?$#', $rota, $m ) ) {
+	header( 'Location: ' . $base . '/cadastro/?app=' . $m[1], true, 302 );
+	exit;
+}
+
 // Qualquer outro endereço leva ao painel.
 header( 'Location: ' . $base . '/painel/', true, 302 );

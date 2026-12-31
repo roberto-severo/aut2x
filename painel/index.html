@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="app.css?v=2.1.2">
+<link rel="stylesheet" href="app.css?v=2.2.0">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -63,6 +63,7 @@
    <a href="#painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Painel</a>
    <a href="#aplicacoes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></svg>Aplicações</a>
    <a href="#usuarios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6m1-10a3 3 0 1 0 0-6m5 16c0-3-2-5-4-5.5"/></svg>Usuários</a>
+   <a href="#cadastros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-6 7-6 1.5 0 2.8.3 3.9.8M19 14v7m-3.5-3.5h7"/></svg>Cadastros<b class="bdg" id="cbdg" hidden></b></a>
    <a href="#permissoes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Permissões</a>
    <a href="#logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Logs</a>
    <a href="#testar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg>Testar API</a>
@@ -91,9 +92,17 @@
   <section id="v-usuarios" class="view">
    <div class="head"><div><h1>Usuários</h1><p>O nome de usuário é único dentro de cada aplicação. O mesmo nome pode existir em aplicações diferentes, com senhas independentes.</p></div><button class="btn pri" id="novoUser">Novo usuário</button></div>
    <div class="chips" id="uchips"></div>
-   <div class="bar2"><div class="field"><label for="ubusca">Buscar</label><input id="ubusca" placeholder="Nome de usuário"></div><div class="field" style="flex:0 1 200px"><label for="ust">Situação</label><select id="ust"><option value="">Todos</option><option value="1">Ativos</option><option value="0">Inativos</option></select></div></div>
+   <div class="bar2"><div class="field"><label for="ubusca">Buscar</label><input id="ubusca" placeholder="Usuário, e-mail ou celular"></div><div class="field" style="flex:0 1 200px"><label for="ust">Situação</label><select id="ust"><option value="">Todos</option><option value="1">Ativos</option><option value="0">Inativos</option></select></div></div>
    <div class="tw"><table class="stack"><thead><tr><th>Usuário</th><th>Aplicação</th><th>Permissões</th><th>Situação</th><th>Criado em</th><th>Último acesso</th><th></th></tr></thead><tbody id="utb"></tbody></table></div>
    <div class="pg"><span id="upinfo"></span><div class="acts"><button class="btn sm" id="uprev">Anterior</button><button class="btn sm" id="unext">Próxima</button></div></div>
+  </section>
+
+  <section id="v-cadastros" class="view">
+   <div class="head"><div><h1>Cadastros</h1><p>Contas pedidas pelos próprios usuários. A pessoa só consegue entrar depois que você aprovar.</p></div></div>
+   <div id="cadl"></div>
+   <h2 style="margin:32px 0 6px">Cadastro aberto por aplicação</h2>
+   <p class="hint" style="margin:0 0 14px">Vem desligado. Ao ligar, a aplicação ganha um link de cadastro para você divulgar ou colocar na tela de login dela.</p>
+   <div class="tw"><table class="stack"><thead><tr><th>Aplicação</th><th>Cadastro</th><th>Aprovação</th><th>Link</th><th></th></tr></thead><tbody id="cada"></tbody></table></div>
   </section>
 
   <section id="v-permissoes" class="view">
@@ -156,22 +165,31 @@
      <div class="field" style="margin-top:14px"><label for="clim">Falhas seguidas que bloqueiam um usuário por 15 minutos</label><input id="clim" type="number" min="0" max="1000"><span class="hint">Conta por usuário e aplicação, não por IP, porque as chamadas chegam do servidor da aplicação. Use 0 para desligar.</span></div>
      <div class="field"><label for="cret">Guardar logs por (dias)</label><input id="cret" type="number" min="0" max="3650"><span class="hint">Registros mais antigos são apagados uma vez por dia. Use 0 para guardar tudo.</span></div>
      <div class="field"><label for="cip">Cabeçalho com o IP real (opcional)</label><input id="cip" placeholder="ex.: CF-Connecting-IP"><span class="hint">Só preencha se o site estiver atrás de um proxy ou CDN, como o Cloudflare.</span></div>
+     <div class="field"><label for="cpriv">Contato do aviso de privacidade</label><input id="cpriv" maxlength="190" placeholder="ex.: privacidade@seudominio.com.br"><span class="hint">Aparece na página de cadastro, para a pessoa pedir correção ou exclusão dos dados. Fica visível para qualquer visitante.</span></div>
      <button class="btn pri">Salvar</button>
     </form>
    </div>
-   <form class="card" id="fsenha" novalidate style="margin-top:16px;max-width:520px">
+   <div class="grid two iguais">
+    <div class="card">
+     <h2>Envio de e-mail (opcional)</h2>
+     <p class="hint">Só é preciso para confirmar o e-mail de quem se cadastra e avisar das aprovações. O cadastro funciona sem ele.</p>
+     <div id="mbox"></div>
+     <form id="fmail" novalidate hidden><div class="field"><label for="mpara">Enviar um teste para</label><div class="pw"><input id="mpara" type="email" autocomplete="email"><button class="btn">Enviar teste</button></div></div><div class="errtxt" id="merr" role="alert"></div></form>
+    </div>
+    <form class="card" id="fsenha" novalidate>
     <h2>Trocar minha senha</h2>
     <div class="field" style="margin-top:14px"><label for="sa">Senha atual</label><input id="sa" type="password" autocomplete="current-password"></div>
     <div class="field"><label for="sn">Nova senha (mínimo de 10 caracteres)</label><input id="sn" type="password" autocomplete="new-password" minlength="10"></div>
     <div class="errtxt" id="serr" role="alert"></div>
     <button class="btn pri">Trocar senha</button>
    </form>
+   </div>
   </section>
  </main>
 </div>
 
 <div id="ov"><div id="mb" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
-<script src="app.js?v=2.1.2"></script>
+<script src="app.js?v=2.2.0"></script>
 </body>
 </html>
