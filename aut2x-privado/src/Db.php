@@ -2,7 +2,7 @@
 /** Acesso ao MySQL/MariaDB via PDO, sempre com consultas preparadas. */
 class Aut2x_Db {
 	/** Versão do schema.sql. Ao mudar o banco, aumente aqui e no INSERT do schema.sql. */
-	const SCHEMA = 3;
+	const SCHEMA = 4;
 
 	private static $pdo;
 
@@ -99,6 +99,8 @@ class Aut2x_Db {
 			'ALTER TABLE a2x_usuarios ADD COLUMN consentimento_em DATETIME NULL DEFAULT NULL',
 			'ALTER TABLE a2x_usuarios ADD UNIQUE KEY uk_app_email (app_id, email_chave)',
 			'ALTER TABLE a2x_permissoes ADD COLUMN inicial TINYINT(1) NOT NULL DEFAULT 0',
+			// v4: e-mail na resposta do login
+			'ALTER TABLE a2x_apps ADD COLUMN login_email TINYINT(1) NOT NULL DEFAULT 0',
 		);
 		foreach ( $novas as $sql ) {
 			try {

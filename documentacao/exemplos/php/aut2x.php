@@ -59,7 +59,7 @@ function aut2x_login(string $usuario, string $senha): array
 
     // Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
     if ($status === 200 && ($dados['ok'] ?? false) === true) {
-        return ['ok' => true, 'erro' => null, 'usuario' => (string) $dados['usuario'], 'permissoes' => (array) ($dados['permissoes'] ?? []), 'status' => 200];
+        return ['ok' => true, 'erro' => null, 'usuario' => (string) $dados['usuario'], 'permissoes' => (array) ($dados['permissoes'] ?? []), 'email' => $dados['email'] ?? null, 'status' => 200];
     }
 
     $erro = is_string($dados['erro'] ?? null) ? $dados['erro'] : 'indisponivel';

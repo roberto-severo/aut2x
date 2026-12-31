@@ -48,7 +48,7 @@ def aut2x_login(usuario: str, senha: str) -> dict:
 
     # Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
     if resp.status_code == 200 and isinstance(dados, dict) and dados.get("ok") is True:
-        return {"ok": True, "erro": None, "usuario": dados["usuario"], "permissoes": dados.get("permissoes") or [], "status": 200}
+        return {"ok": True, "erro": None, "usuario": dados["usuario"], "permissoes": dados.get("permissoes") or [], "email": dados.get("email"), "status": 200}
 
     erro = dados.get("erro") if isinstance(dados, dict) and isinstance(dados.get("erro"), str) else "indisponivel"
     if resp.status_code >= 500:

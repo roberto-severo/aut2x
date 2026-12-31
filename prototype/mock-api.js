@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const BASE = window.AUT2X_API;
-const VERSAO = window.AUT2X_VERSAO || '2.2.0';
+const VERSAO = window.AUT2X_VERSAO || '2.3.0';
 const DEMO = { admin: 'roberto', senha: 'previa-aut2x', codigo: 'codigo-da-previa', senhaUsuarios: 'aut2x2026' };
 const LIMITE_JANELA = 15 * 60e3;
 
@@ -65,6 +65,7 @@ for (const a of st.apps) {
 /* cadastro pelo próprio usuário: aberto no Interpres, com dois pedidos esperando */
 const celFic = () => '+55119' + String(Math.floor(rnd() * 9e7) + 1e7).padStart(8, '0');
 for (const a of st.apps) {
+	a.login_email = a.slug === 'agenda-clinica';
 	a.cadastro = { aberto: a.slug === 'interpres', aprovacao: true, confirma_email: false };
 	a.permissoes.forEach((p, i) => { p.inicial = a.slug === 'interpres' && i < 2; });
 }
@@ -129,7 +130,7 @@ function autenticar(app, usuario, senha, origem) {
 /* ---------- formatação ---------- */
 function fmtApp(a) {
 	const us = st.usuarios.filter(u => u.app_id === a.id), d7 = agora() - 7 * 864e5, ls = st.logs.filter(l => l.app_id === a.id && l.t >= d7 && l.origem === 'api');
-	return { id: a.id, slug: a.slug, nome: a.nome, descricao: a.descricao, cor: a.cor, ativa: a.ativa, tem_chave: a.tem_chave, chave_fim: a.chave_fim, chave_criada_em: a.chave_criada_em, criada_em: a.criada_em, permissoes: a.permissoes, cadastro: a.cadastro,
+	return { id: a.id, slug: a.slug, nome: a.nome, descricao: a.descricao, cor: a.cor, ativa: a.ativa, tem_chave: a.tem_chave, chave_fim: a.chave_fim, chave_criada_em: a.chave_criada_em, criada_em: a.criada_em, permissoes: a.permissoes, login_email: a.login_email, cadastro: a.cadastro,
 		usuarios: us.length, usuarios_ativos: us.filter(u => u.ativo).length, sucesso_7d: ls.filter(l => l.sucesso).length, falha_7d: ls.filter(l => !l.sucesso).length };
 }
 const fmtUsu = u => { const a = appPorId(u.app_id); return { id: u.id, usuario: u.usuario, aplicacao: a.slug, email: u.email || null, celular: u.celular || null, ativo: u.ativo, criado_em: u.criado_em, ultimo_acesso: u.ultimo_acesso, permissoes: u.permissoes, app_nome: a.nome, app_cor: a.cor }; };
@@ -206,7 +207,7 @@ const slugify = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 /* ---------- rotas ---------- */
 function rotear(metodo, caminho, q, corpo, csrf) {
 	const r = caminho.replace(/\/+$/, '');
-	if (r === 'status' && metodo === 'GET') return [200, { ok: true, servico: 'Aut2x', versao: VERSAO, banco: 'ok', schema: '3' }];
+	if (r === 'status' && metodo === 'GET') return [200, { ok: true, servico: 'Aut2x', versao: VERSAO, banco: 'ok', schema: '4' }];
 	if (r === 'login') falhar(403, 'chave_invalida', 'Na prévia, use a tela Testar API.');
 
 	if (r.startsWith('cadastro/')) {
@@ -270,7 +271,7 @@ function rotear(metodo, caminho, q, corpo, csrf) {
 			const slug = slugify(corpo.slug || nome); if (!slug) falhar(400, 'slug_invalido', 'Identificador inválido: use letras, números e hífens.');
 			if (appPorSlug(slug)) falhar(409, 'app_existente', 'Já existe uma aplicação com o identificador "' + slug + '".');
 			const chave = novaChave('a2x_'), t = iso(agora());
-			const a = { id: ++st.seq.app, slug, nome, descricao: String(corpo.descricao || ''), cor: corpo.cor || '#0f766e', ativa: true, tem_chave: true, chave_fim: chave.slice(-4), chave_criada_em: t, criada_em: t, permissoes: montar(GENERICAS), cadastro: { aberto: false, aprovacao: true, confirma_email: false }, ip: '203.0.113.' + (10 + st.seq.app) };
+			const a = { id: ++st.seq.app, slug, nome, descricao: String(corpo.descricao || ''), cor: corpo.cor || '#0f766e', ativa: true, tem_chave: true, chave_fim: chave.slice(-4), chave_criada_em: t, criada_em: t, permissoes: montar(GENERICAS), login_email: !!corpo.login_email, cadastro: { aberto: false, aprovacao: true, confirma_email: false }, ip: '203.0.113.' + (10 + st.seq.app) };
 			st.apps.push(a); return [201, { ok: true, aplicacao: fmtApp(a), chave }];
 		}
 		const a = exigirApp(/^\d+$/.test(p[1]) ? +p[1] : p[1]);
@@ -292,6 +293,7 @@ function rotear(metodo, caminho, q, corpo, csrf) {
 			if ('descricao' in corpo) a.descricao = String(corpo.descricao || '');
 			if ('cor' in corpo) { if (!/^#[0-9a-fA-F]{6}$/.test(corpo.cor)) falhar(400, 'cor_invalida', 'Cor inválida: use o formato #RRGGBB.'); a.cor = corpo.cor; }
 			if ('ativa' in corpo) a.ativa = !!corpo.ativa;
+			if ('login_email' in corpo) a.login_email = !!corpo.login_email;
 			return [200, { ok: true, aplicacao: fmtApp(a) }];
 		}
 	}
@@ -343,7 +345,7 @@ function rotear(metodo, caminho, q, corpo, csrf) {
 
 	if (p[0] === 'testar' && metodo === 'POST') {
 		const a = exigirApp(corpo.aplicacao || ''), x = autenticar(a, corpo.usuario, corpo.senha, 'teste');
-		const resposta = x.status === 200 ? { ok: true, usuario: x.usuario.usuario, aplicacao: a.slug, ...(a.permissoes.length ? { permissoes: x.usuario.permissoes } : {}), em: iso(agora()) } : { ok: false, erro: x.erro };
+		const resposta = x.status === 200 ? { ok: true, usuario: x.usuario.usuario, aplicacao: a.slug, ...(a.permissoes.length ? { permissoes: x.usuario.permissoes } : {}), ...(a.login_email ? { email: x.usuario.email || null } : {}), em: iso(agora()) } : { ok: false, erro: x.erro };
 		return [200, { status: x.status, resposta, motivo_no_log: x.motivo }];
 	}
 

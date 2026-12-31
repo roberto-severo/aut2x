@@ -245,6 +245,10 @@ class Aut2x_Api {
 		if ( Aut2x_Permissoes::catalogo( $app->id ) ) {
 			$corpo['permissoes'] = Aut2x_Permissoes::de_usuario( $usuario->id );
 		}
+		// Opção do cadastro da aplicação, desligada por padrão. null = usuário sem e-mail.
+		if ( $app->login_email ) {
+			$corpo['email'] = $usuario->email;
+		}
 		$corpo['em'] = gmdate( 'Y-m-d\TH:i:s\Z' );
 		return $corpo;
 	}
@@ -304,12 +308,12 @@ class Aut2x_Api {
 	}
 
 	public static function apps_criar() {
-		list( $a, $chave ) = Aut2x_Core::criar_app( self::so( self::corpo(), array( 'nome', 'slug', 'descricao', 'cor' ) ) );
+		list( $a, $chave ) = Aut2x_Core::criar_app( self::so( self::corpo(), array( 'nome', 'slug', 'descricao', 'cor', 'login_email' ) ) );
 		return array( 201, array( 'aplicacao' => Aut2x_Core::formatar_app( $a ), 'chave' => $chave, 'aviso' => 'Guarde a chave agora: ela não será exibida novamente.' ) );
 	}
 
 	public static function apps_atualizar( $ref ) {
-		$a = Aut2x_Core::atualizar_app( $ref, self::so( self::corpo(), array( 'nome', 'descricao', 'cor', 'ativa' ) ) );
+		$a = Aut2x_Core::atualizar_app( $ref, self::so( self::corpo(), array( 'nome', 'descricao', 'cor', 'ativa', 'login_email' ) ) );
 		return array( 200, array( 'aplicacao' => Aut2x_Core::formatar_app( $a ) ) );
 	}
 

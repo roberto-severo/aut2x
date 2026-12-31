@@ -95,6 +95,7 @@ r = requests.post(
     timeout=10,
 )
 ok = r.json().get("ok", False)</pre>
+  <p style="margin-top:16px">Vai administrar usuários pelo painel? Siga o <a href="https://github.com/roberto-severo/aut2x/blob/main/documentacao/operacao.md"><b>manual de operação</b></a>.</p>
   <p style="margin-top:16px">Vai integrar uma aplicação do zero? Siga o <a href="https://github.com/roberto-severo/aut2x/blob/main/documentacao/README.md"><b>guia de integração passo a passo</b></a>, com exemplos completos em PHP, Node.js e Python.</p>
  </div></section>
 
@@ -103,7 +104,8 @@ ok = r.json().get("ok", False)</pre>
   <ol class="rm">
    <li><b>v1:</b> autenticação por aplicação, chaves de API, painel administrativo e logs.</li>
    <li><b>v2.1:</b> autorização, com permissões marcadas por usuário e devolvidas no login.</li>
-   <li><b>v2.2 (atual):</b> cadastro pelo próprio usuário, com captcha simples, aviso de LGPD e aprovação do administrador.</li>
+   <li><b>v2.2:</b> cadastro pelo próprio usuário, com captcha simples, aviso de LGPD e aprovação do administrador.</li>
+   <li><b>v2.3 (atual):</b> edição completa do usuário no painel e e-mail devolvido no login, como opção de cada aplicação.</li>
    <li><b>Recuperação de senha.</b></li>
   </ol>
  </div></section>

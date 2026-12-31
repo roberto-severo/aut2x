@@ -49,7 +49,7 @@ export async function aut2xLogin(usuario, senha) {
 
   // Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
   if (resp.status === 200 && dados?.ok === true) {
-    return { ok: true, erro: null, usuario: dados.usuario, permissoes: dados.permissoes ?? [], status: 200 };
+    return { ok: true, erro: null, usuario: dados.usuario, permissoes: dados.permissoes ?? [], email: dados.email ?? null, status: 200 };
   }
 
   let erro = typeof dados?.erro === 'string' ? dados.erro : 'indisponivel';

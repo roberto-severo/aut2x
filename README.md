@@ -8,6 +8,19 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 **Demonstração do painel (dados fictícios):** https://roberto-severo.github.io/aut2x/prototype/
 **Guia de integração para desenvolvedores (passo a passo, PHP, Node.js, Python, Swift/SwiftUI e migração do Firebase):** [`documentacao/`](documentacao/README.md)
 
+## Comece por aqui
+
+| Quero… | Onde |
+|---|---|
+| Ver o painel funcionando antes de instalar | [Demonstração](https://roberto-severo.github.io/aut2x/prototype/) |
+| Instalar no Hostinger | [Passo a passo](#instalação-no-hostinger-passo-a-passo), sem exigir conhecimento técnico |
+| Instalar em outra hospedagem ou servidor próprio | [Outra hospedagem](#instalação-em-outra-hospedagem) |
+| Usar o painel: usuários, permissões, cadastros, logs, backup | [Manual de operação](documentacao/operacao.md) |
+| Colocar o login na minha aplicação | [Guia de integração](documentacao/README.md) |
+| Administrar por programas | [API de administração](#api-de-administração) |
+| Atualizar | [Como atualizar](#como-atualizar-para-uma-versão-nova) |
+| Resolver um erro | [Se algo der errado](#se-algo-der-errado) |
+
 ![Painel do Aut2x](docs/img/painel.png)
 
 ## Onde cada parte roda
@@ -39,6 +52,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 - Usuários são identificados por nome de usuário e senha, **únicos por aplicação** (o mesmo nome pode existir em aplicações diferentes, com senhas independentes).
 - O administrador cadastra e edita aplicações e usuários, pelo painel ou pela API de administração.
 - **Cadastro pelo próprio usuário (desde a v2.2),** desligado por padrão e com aprovação do administrador. Veja [Cadastro pelo próprio usuário](#cadastro-pelo-próprio-usuário).
+- **E-mail no login (desde a v2.3),** opção por aplicação, desligada por padrão. Veja [E-mail na resposta do login](#e-mail-na-resposta-do-login).
 - **Logs** de tentativas de login, com visualização geral e por aplicação.
 - Sem recuperação de senha e sem verificação em duas etapas nesta versão.
 
@@ -48,7 +62,7 @@ O arquivo [`aut2x-privado/schema.sql`](aut2x-privado/schema.sql) cria nove tabel
 
 | Tabela | Conteúdo |
 |---|---|
-| `a2x_apps` | Aplicações: identificador, nome, cor, hash SHA-256 da chave de API, se está ativa, se o cadastro está aberto e se espera aprovação. |
+| `a2x_apps` | Aplicações: identificador, nome, cor, hash SHA-256 da chave de API, se está ativa, se o cadastro está aberto se espera aprovação e se o login devolve o e-mail. |
 | `a2x_usuarios` | Usuários de cada aplicação: nome (único por aplicação), hash da senha (`password_hash`), e-mail, celular, data do aceite de privacidade, situação, último acesso. |
 | `a2x_permissoes` | Catálogo de permissões de cada aplicação: código (ex.: `registros.ver`), nome, ordem e se já vem marcada em quem se cadastra sozinho. |
 | `a2x_usuario_permissoes` | Permissões marcadas para cada usuário. É o que o login devolve. |
@@ -206,11 +220,11 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.2.0","banco":"ok","schema":"3"}
+{"ok":true,"servico":"Aut2x","versao":"2.3.0","banco":"ok","schema":"4"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;
-- `"schema":"3"` quer dizer que as tabelas foram criadas (isso acontece sozinho nesse primeiro acesso).
+- `"schema":"4"` quer dizer que as tabelas foram criadas (isso acontece sozinho nesse primeiro acesso).
 
 Se aparecer outra coisa, veja [Se algo der errado](#se-algo-der-errado).
 
@@ -232,7 +246,7 @@ Se aparecer outra coisa, veja [Se algo der errado](#se-algo-der-errado).
 4. Abra **Usuários › Novo usuário**, escolha a aplicação, crie um usuário e uma senha.
 5. Abra **Testar API**, escolha a aplicação, digite o usuário e a senha e clique em **Enviar requisição**. A resposta deve ser `HTTP 200` com `"ok": true`.
 
-Pronto: o Aut2x está funcionando. Opcional: em **Configurações**, gere a **chave de admin** para usar a API de administração (ou para gerir usuários pelo chat com o Claude).
+Pronto: o Aut2x está funcionando. Para o dia a dia, siga o [manual de operação](documentacao/operacao.md), e faça o primeiro [backup](documentacao/operacao.md#backup-e-restauração). Opcional: em **Configurações**, gere a **chave de admin** para usar a API de administração (ou para gerir usuários pelo chat com o Claude).
 
 ### Se algo der errado
 
@@ -241,18 +255,55 @@ Pronto: o Aut2x está funcionando. Opcional: em **Configurações**, gere a **ch
 | `"erro":"nao_instalado"` | O Aut2x não achou a parte privada. Confira se a pasta se chama exatamente `aut2x-privado`, se está na raiz da conta (fora da `public_html`) e se o `bootstrap.php` está direto nela, e não numa subpasta (veja a atenção do passo 3). |
 | `"erro":"nao_configurado"` | Falta o `config.php` dentro de `aut2x-privado` (passo 4). |
 | `"erro":"erro_interno"` | Quase sempre é nome do banco, usuário ou senha errados no `config.php`. Para ver o detalhe, troque `'depurar' => false` por `true`, recarregue a página, corrija e **volte para `false`**. |
-| Página "404 Not Found" | Falta o `.htaccess` em `public_html/aut2x` (arquivo oculto, passo 5). |
+| Página "404 Not Found" | Falta o `.htaccess` em `public_html/aut2x` (arquivo oculto, passo 5), ou o servidor o ignora (veja [outra hospedagem](#instalação-em-outra-hospedagem)). |
 | "500 Internal Server Error" | Permissões restritivas demais: use 755 na pasta e 644 no `config.php`. Também pode ser um erro de digitação no `config.php` (aspa ou vírgula faltando). |
 
 No painel, se o código de instalação for recusado, confira se você digitou o valor **sem as aspas** e exatamente igual ao `config.php` (maiúsculas e minúsculas contam).
 
+### Instalação em outra hospedagem
+
+O Aut2x não depende do Hostinger. O servidor precisa ter:
+
+| Item | Exigência |
+|---|---|
+| PHP | 7.4 ou mais novo, com as extensões `pdo_mysql` e `mbstring` |
+| Banco | MySQL ou MariaDB, com um banco vazio e um usuário com todas as permissões nele |
+| Servidor web | Apache ou LiteSpeed com `mod_rewrite` e `.htaccess` liberado, ou nginx com a configuração abaixo |
+| HTTPS | Obrigatório em uso real: senhas e chaves passam por essa conexão |
+
+**Hospedagem com cPanel ou parecida:** siga os mesmos passos do Hostinger. Mudam só os nomes dos menus. A pasta `aut2x-privado` fica na pasta pessoal da conta, ao lado da `public_html`, e o conteúdo de `public` vai para `public_html/aut2x`.
+
+**Servidor próprio com Apache:** além dos passos acima, a pasta do site precisa de `AllowOverride All`, senão o `.htaccess` é ignorado e `/v1/status` dá 404.
+
+**Servidor próprio com nginx:** o nginx não lê `.htaccess`. Coloque no `server` do site, ajustando o `fastcgi_pass` para o seu PHP-FPM:
+
+```nginx
+location ~ /\. { return 404; }
+
+location /aut2x/ {
+    index index.php index.html;
+    try_files $uri $uri/ /aut2x/index.php?$query_string;
+}
+
+location ~ ^/aut2x/index\.php$ {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}
+```
+
+> A primeira regra bloqueia todo endereço com pasta ou arquivo começado por ponto. Se o seu certificado é renovado por `/.well-known/`, coloque antes dela uma `location ^~ /.well-known/ { }`.
+
+O Aut2x procura a `aut2x-privado` até 5 pastas acima da pasta pública e na pasta pessoal da conta. Se ela estiver em outro lugar, informe o caminho na variável de ambiente `AUT2X_DIR` do PHP. Nunca a deixe dentro da pasta pública.
+
 ### Como atualizar para uma versão nova
 
-Atualize primeiro a parte privada e depois a pública, porque o painel novo depende da API nova.
+Faça um [backup](documentacao/operacao.md#backup-e-restauração) antes. Atualize primeiro a parte privada e depois a pública, porque o painel novo depende da API nova.
 
 - **Parte pública:** com a opção A, abra **Avançado › Git** no hPanel e clique em **Implantar**. Com a opção B, envie de novo o conteúdo da pasta `public` do zip novo para `public_html/aut2x`.
 - **Parte privada:** baixe o zip novo, extraia na raiz da conta (como no passo 3) e confirme a substituição dos arquivos. O seu `config.php` não é afetado, porque o zip não traz esse arquivo. Apague a pasta `public` extraída se usa a opção A.
 - **Banco de dados:** não precisa fazer nada. No primeiro acesso depois da atualização, o Aut2x cria sozinho as tabelas e colunas que faltam, sem mexer nos dados.
+- **Da v2.2 para a v2.3 (e-mail no login):** a opção entra desligada em todas as aplicações, e a resposta de login delas não muda.
 - **Da v2.1 para a v2.2 (cadastro pelo próprio usuário):** nada muda até você ligar o cadastro em alguma aplicação. O `config.php` não precisa de alteração. Os usuários atuais ficam sem e-mail e celular, que podem ser preenchidos no painel.
 - **Da v2.0 para a v2.1 (permissões):** as aplicações que já existem ficam **sem autorização**. Mantêm a mesma chave, os mesmos usuários e a mesma resposta de login, sem o campo `permissoes`, e não precisam mudar nada. Para usar autorização em uma delas, abra **Permissões** no painel, clique em **Usar a lista genérica** e salve.
 
@@ -305,7 +356,7 @@ A chave da aplicação deve ficar **no servidor** (arquivo de configuração for
 
 ## Permissões (autorização)
 
-1. O administrador marca, com caixas de seleção, o que cada usuário pode fazer (**Usuários › Novo usuário**, ou o botão **Permissões** na linha do usuário).
+1. O administrador marca, com caixas de seleção, o que cada usuário pode fazer (**Usuários › Novo usuário**, ou o botão **Editar** na linha do usuário).
 2. A aplicação chama o login. Se usuário e senha estiverem corretos, a resposta traz o array `permissoes`. Se o login falhar, não traz permissão nenhuma.
 3. A aplicação confere se o código está no array antes de executar cada ação. O Aut2x não sabe nem impõe o que cada código significa.
 
@@ -326,7 +377,7 @@ Toda aplicação nova começa com esta lista genérica:
 | `usuarios.gerir` | Gerir usuários |
 | `config.editar` | Editar configurações |
 
-![Permissões de um usuário](docs/img/permissoes-usuario.png)
+As caixas ficam em **Usuários › Editar** ([imagem](#editar-um-usuário)).
 
 Na tela **Permissões** do painel dá para mudar a lista de cada aplicação, sem afetar as outras, inclusive criar permissões próprias (ex.: `agenda.editar`), que aparecem como mais uma caixa no cadastro dos usuários dela.
 
@@ -338,6 +389,33 @@ Alguns detalhes:
 - Mudanças valem a partir do **próximo login** do usuário.
 - Renomear um código mantém a permissão nos usuários, mas a aplicação passa a receber o nome novo. Remover um código tira a permissão de todos.
 - `usuarios.gerir` e as demais são só códigos para a sua aplicação. Nenhuma dá acesso ao painel do Aut2x.
+
+## Editar um usuário
+
+Em **Usuários**, o botão **Editar** abre o cadastro completo: nome de usuário, e-mail, celular, senha, permissões e situação. Mude só o que quiser e salve.
+
+![Editar usuário](docs/img/usuario-editar.png)
+
+- **Nome de usuário:** é o que a pessoa digita para entrar, e pode ser um nome simples ou um e-mail. Ao trocar, ela passa a entrar com o novo, e o antigo para de funcionar na hora. Os logs antigos continuam com o nome antigo.
+- **Antes de trocar o nome,** confira se a aplicação usa esse nome para achar os dados da pessoa ou como endereço de e-mail. Se usa, a troca pode separar a pessoa dos dados dela. O painel avisa sobre isso na hora da troca.
+- **Senha:** em branco, a atual é mantida. O Aut2x nunca mostra a senha atual.
+- **E-mail:** cada um vale para um só usuário em cada aplicação.
+
+## E-mail na resposta do login
+
+Uma aplicação pode receber o e-mail da pessoa quando o login é aprovado. Assim o nome de usuário pode ser simples (`maria.souza`), e a aplicação ainda tem o e-mail quando precisar.
+
+1. Em **Aplicações**, clique em **Editar** na aplicação, ou em **Nova aplicação**.
+2. Marque **Devolver o e-mail do usuário no login** e salve. Vem desmarcado.
+3. A resposta do login ganha o campo `email`, que é `null` se o usuário não tiver e-mail cadastrado:
+
+```json
+{"ok":true,"usuario":"maria.souza","aplicacao":"interpres","permissoes":["registros.ver"],"email":"maria@exemplo.com.br","em":"2026-12-30T22:10:00Z"}
+```
+
+![Opção no cadastro da aplicação](docs/img/aplicacao-editar.png)
+
+Aplicações que já usam o e-mail como nome de usuário podem continuar assim: não marque nada, e nada muda. O código para ler o campo está no [guia de integração](documentacao/README.md#passo-8c-receber-o-e-mail-do-usuário).
 
 ## Cadastro pelo próprio usuário
 
@@ -399,7 +477,7 @@ Os limites são constantes no começo de [`Cadastro.php`](aut2x-privado/src/Cada
 
 ### E-mail e celular no cadastro feito pelo administrador
 
-Em **Usuários › Novo usuário** há os campos **E-mail** e **Celular com DDD**, opcionais. Nos usuários que já existem, use **Adicionar contato** ou **Editar contato**, embaixo do nome. A busca da tela também procura por e-mail e celular. Esses dados não vão na resposta do login.
+Em **Usuários › Novo usuário** há os campos **E-mail** e **Celular com DDD**, opcionais. Nos usuários que já existem, use o botão **Editar**. A busca da tela também procura por e-mail e celular. O celular nunca vai na resposta do login. O e-mail só vai nas aplicações com essa [opção ligada](#e-mail-na-resposta-do-login).
 
 ![Novo usuário](docs/img/usuario-novo.png)
 
@@ -439,9 +517,9 @@ Todas as chamadas levam o cabeçalho `X-Aut2x-Admin-Key`. Base: `https://seudomi
 | Método e caminho | O que faz | Corpo / parâmetros |
 |---|---|---|
 | `GET /aplicacoes` | Lista as aplicações, com totais de 7 dias | |
-| `POST /aplicacoes` | Cria uma aplicação e devolve a chave (201) | `nome`, opcionais `slug`, `descricao`, `cor` (`#RRGGBB`) |
+| `POST /aplicacoes` | Cria uma aplicação e devolve a chave (201) | `nome`, opcionais `slug`, `descricao`, `cor` (`#RRGGBB`), `login_email` (true/false) |
 | `GET /aplicacoes/{app}` | Mostra uma aplicação | |
-| `PATCH /aplicacoes/{app}` | Altera ou desativa | `nome`, `descricao`, `cor`, `ativa` (true/false) |
+| `PATCH /aplicacoes/{app}` | Altera ou desativa | `nome`, `descricao`, `cor`, `ativa`, `login_email` (true/false) |
 | `POST /aplicacoes/{app}/chave` | Gera nova chave (a antiga para na hora) | |
 | `DELETE /aplicacoes/{app}/chave` | Revoga a chave (logins passam a receber 403) | |
 | `GET /aplicacoes/{app}/permissoes` | Mostra as permissões da aplicação e a lista genérica em `modelo` | |

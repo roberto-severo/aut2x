@@ -138,6 +138,7 @@ class Aut2x_Core {
 			'chave_criada_em' => self::iso( $a->chave_criada_em ),
 			'criada_em'       => self::iso( $a->criada_em ),
 			'permissoes'      => Aut2x_Permissoes::catalogo( $a->id ),
+			'login_email'     => (bool) $a->login_email,
 			'cadastro'        => array( 'aberto' => (bool) $a->cadastro_aberto, 'aprovacao' => (bool) $a->cadastro_aprovacao, 'confirma_email' => (bool) $a->cadastro_confirma ),
 		);
 	}
@@ -206,6 +207,7 @@ class Aut2x_Core {
 				'chave_fim'       => substr( $chave, -4 ),
 				'chave_criada_em' => self::agora(),
 				'ativa'           => 1,
+				'login_email'     => isset( $d['login_email'] ) && self::booleano( $d['login_email'] ) ? 1 : 0,
 				'criada_em'       => self::agora(),
 			)
 		);
@@ -233,6 +235,9 @@ class Aut2x_Core {
 		}
 		if ( isset( $d['ativa'] ) ) {
 			$c['ativa'] = self::booleano( $d['ativa'] ) ? 1 : 0;
+		}
+		if ( isset( $d['login_email'] ) ) {
+			$c['login_email'] = self::booleano( $d['login_email'] ) ? 1 : 0;
 		}
 		if ( $c ) {
 			Aut2x_Db::atualizar( 'a2x_apps', $c, $a->id );
