@@ -4,6 +4,8 @@ Este guia é para quem vai colocar o login do Aut2x dentro de uma aplicação, c
 
 > Todos os endereços, chaves e usuários deste guia são **fictícios**. Troque `https://seu-dominio.com/aut2x` pelo endereço da sua instalação e `a2x_...` pela chave da sua aplicação.
 
+> Vai só administrar usuários e permissões pelo painel? Veja o [manual de operação](operacao.md). Ainda não instalou? Veja a [instalação](../README.md#instalação-no-hostinger-passo-a-passo).
+
 ## Sumário
 
 - [Passo 0. Entender como o Aut2x funciona](#passo-0-entender-como-o-aut2x-funciona)
@@ -17,6 +19,7 @@ Este guia é para quem vai colocar o login do Aut2x dentro de uma aplicação, c
 - [Passo 8. Proteger as páginas e criar o "Sair"](#passo-8-proteger-as-páginas-e-criar-o-sair)
 - [Passo 8A. Usar as permissões do usuário](#passo-8a-usar-as-permissões-do-usuário)
 - [Passo 8B. Deixar o usuário criar a própria conta](#passo-8b-deixar-o-usuário-criar-a-própria-conta)
+- [Passo 8C. Receber o e-mail do usuário](#passo-8c-receber-o-e-mail-do-usuário)
 - [Passo 9. Testar todos os casos](#passo-9-testar-todos-os-casos)
 - [Passo 10. Conferir a segurança antes de publicar](#passo-10-conferir-a-segurança-antes-de-publicar)
 - [Apps desktop (macOS, Windows e Linux)](#apps-desktop-macos-windows-e-linux)
@@ -75,7 +78,7 @@ curl https://seu-dominio.com/aut2x/v1/status
 Resposta esperada:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.2.0","banco":"ok","schema":"3"}
+{"ok":true,"servico":"Aut2x","versao":"2.3.0","banco":"ok","schema":"4"}
 ```
 
 Se aparecer isso, o Aut2x está funcionando e o banco de dados está conectado.
@@ -218,6 +221,7 @@ Todas as versões devolvem o mesmo formato:
 | `ok` | `true` se o login foi aprovado |
 | `usuario` | nome do usuário normalizado (minúsculas), quando `ok` é `true` |
 | `permissoes` | lista de códigos do que o usuário pode fazer; vazia se ele não tem nenhuma ou se o login falhou |
+| `email` | e-mail do usuário, só quando o login é aprovado; vazio se a aplicação não pediu esse dado ([Passo 8C](#passo-8c-receber-o-e-mail-do-usuário)) |
 | `erro` | `credenciais_invalidas`, `muitas_tentativas`, `chave_invalida` ou `indisponivel` |
 | `status` | status HTTP recebido (0 se nem conectou) |
 
@@ -265,7 +269,7 @@ function aut2x_login(string $usuario, string $senha): array
 
     // Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
     if ($status === 200 && ($dados['ok'] ?? false) === true) {
-        return ['ok' => true, 'erro' => null, 'usuario' => (string) $dados['usuario'], 'permissoes' => (array) ($dados['permissoes'] ?? []), 'status' => 200];
+        return ['ok' => true, 'erro' => null, 'usuario' => (string) $dados['usuario'], 'permissoes' => (array) ($dados['permissoes'] ?? []), 'email' => $dados['email'] ?? null, 'status' => 200];
     }
 
     $erro = is_string($dados['erro'] ?? null) ? $dados['erro'] : 'indisponivel';
@@ -307,7 +311,7 @@ export async function aut2xLogin(usuario, senha) {
 
   // Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
   if (resp.status === 200 && dados?.ok === true) {
-    return { ok: true, erro: null, usuario: dados.usuario, permissoes: dados.permissoes ?? [], status: 200 };
+    return { ok: true, erro: null, usuario: dados.usuario, permissoes: dados.permissoes ?? [], email: dados.email ?? null, status: 200 };
   }
   let erro = typeof dados?.erro === 'string' ? dados.erro : 'indisponivel';
   if (resp.status >= 500) erro = 'indisponivel';
@@ -337,21 +341,21 @@ def aut2x_login(usuario: str, senha: str) -> dict:
             timeout=(5, 10),
         )
     except requests.RequestException:
-        return {"ok": False, "erro": "indisponivel", "usuario": None, "status": 0}
+        return {"ok": False, "erro": "indisponivel", "usuario": None, "permissoes": [], "status": 0}
 
     try:
         dados = resp.json()
     except ValueError:
-        return {"ok": False, "erro": "indisponivel", "usuario": None, "status": resp.status_code}
+        return {"ok": False, "erro": "indisponivel", "usuario": None, "permissoes": [], "status": resp.status_code}
 
     # Só aprove com as DUAS condições: HTTP 200 e "ok" verdadeiro.
     if resp.status_code == 200 and isinstance(dados, dict) and dados.get("ok") is True:
-        return {"ok": True, "erro": None, "usuario": dados["usuario"], "status": 200}
+        return {"ok": True, "erro": None, "usuario": dados["usuario"], "permissoes": dados.get("permissoes") or [], "email": dados.get("email"), "status": 200}
 
     erro = dados.get("erro") if isinstance(dados, dict) and isinstance(dados.get("erro"), str) else "indisponivel"
     if resp.status_code >= 500:
         erro = "indisponivel"
-    return {"ok": False, "erro": erro, "usuario": None, "status": resp.status_code}
+    return {"ok": False, "erro": erro, "usuario": None, "permissoes": [], "status": resp.status_code}
 ```
 
 Os arquivos completos na pasta [`exemplos/`](exemplos/) também gravam no log do servidor os erros de configuração (`chave_invalida`, `indisponivel`), para você descobrir o problema rápido.
@@ -572,11 +576,53 @@ O que você precisa saber:
 
 - **A página abre no Aut2x, não dentro da sua aplicação.** Ela não pode ser colocada em `iframe` e não devolve a pessoa automaticamente. Depois de aprovada, ela volta à sua tela de login e entra normalmente.
 - **A senha nunca passa pela sua aplicação no cadastro.** Ela vai direto para o Aut2x, que a guarda criptografada, sem possibilidade de leitura.
-- **O login não devolve e-mail nem celular.** A resposta continua a mesma de sempre.
+- **O login não devolve o celular**, e só devolve o e-mail se a opção do [Passo 8C](#passo-8c-receber-o-e-mail-do-usuário) estiver ligada.
 - **As permissões da conta nova** são as que o administrador marcou como iniciais, mais os ajustes feitos na aprovação.
 - **Não envie o formulário pelo seu servidor.** Os limites são por conexão, e todos os cadastros contariam como vindos do mesmo lugar. Use a página pronta.
 
 Para testar: abra o link, faça um cadastro, tente entrar (deve dar 401), aprove no painel e entre de novo.
+
+---
+
+## Passo 8C. Receber o e-mail do usuário
+
+Opcional, para aplicações que precisam do e-mail da pessoa, por exemplo para enviar uma confirmação. O usuário entra com um nome simples (`maria.souza`) e o e-mail dela vem do Aut2x, na resposta do login.
+
+**1. O administrador liga a opção** no painel: **Aplicações › Editar › Devolver o e-mail do usuário no login**. Ela também aparece ao criar uma aplicação. Vem desligada.
+
+**2. A resposta do login aprovado ganha o campo `email`:**
+
+```json
+{"ok":true,"usuario":"maria.souza","aplicacao":"minha-loja","permissoes":["registros.ver"],"email":"maria@exemplo.com.br","em":"..."}
+```
+
+**3. Guarde o e-mail na sessão**, junto com o `usuario`. As funções do Passo 6 já devolvem `email` quando o login é aprovado:
+
+```php
+// PHP
+$_SESSION['email'] = $r['email'];   // pode ser null
+```
+
+```js
+// Node.js (Express)
+req.session.email = r.email;        // pode ser null
+```
+
+```python
+# Python (Flask)
+session["email"] = r["email"]       # pode ser None
+```
+
+Em Swift, acrescente `let email: String?` à struct que lê a resposta e repasse o valor junto com o nome e as permissões.
+
+Cuidados:
+
+- **O e-mail pode vir `null`.** Ele é opcional no cadastro feito pelo administrador. Trate esse caso antes de enviar qualquer mensagem.
+- **Ele só vem no login.** Se o administrador corrigir o e-mail, a sua aplicação recebe o novo no próximo login.
+- **O Aut2x não confere se o e-mail é mesmo da pessoa**, a não ser que a confirmação por e-mail esteja ligada no cadastro.
+- **Use o `usuario` para identificar a pessoa nos seus dados**, e não o e-mail, que pode mudar. O administrador também pode trocar o nome de usuário no painel: combine com ele antes, porque os dados ligados ao nome antigo não acompanham a troca.
+
+**Aplicações que já usam o e-mail como nome de usuário** podem continuar assim. O Aut2x aceita e-mail no nome de usuário, e nada muda nelas.
 
 ---
 
@@ -974,7 +1020,7 @@ Se o servidor do Aut2x não tiver reescrita de URL (`mod_rewrite`), o mesmo ende
 Confere se o Aut2x está no ar e conectado ao banco. Não precisa de chave. Útil para monitoramento.
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.2.0","banco":"ok","schema":"3"}
+{"ok":true,"servico":"Aut2x","versao":"2.3.0","banco":"ok","schema":"4"}
 ```
 
 ### `POST /v1/login`
@@ -1017,6 +1063,7 @@ Campos da resposta de sucesso:
 | `usuario` | texto | Nome do usuário como está cadastrado (minúsculas). Use este, e não o que foi digitado. |
 | `aplicacao` | texto | Identificador da aplicação dona da chave |
 | `permissoes` | lista de textos | Códigos do que o administrador liberou para o usuário, por exemplo `["registros.ver"]`. Lista vazia (`[]`) se nenhuma foi marcada. Só vem quando o login é aprovado. O campo **não vem** se a aplicação não usa autorização (lista de permissões vazia no painel). |
+| `email` | texto ou `null` | E-mail do usuário. O campo **só vem** se a opção estiver ligada na aplicação ([Passo 8C](#passo-8c-receber-o-e-mail-do-usuário)). `null` se o usuário não tem e-mail cadastrado. |
 | `em` | texto | Data e hora do login, em UTC (ISO 8601) |
 
 **Limites contra força bruta**
@@ -1043,8 +1090,10 @@ Para criar, alterar e desativar usuários por código (sem abrir o painel), exis
 | `405 metodo_nao_permitido` | Chamada feita com GET | O login é sempre `POST`. |
 | `400 json_invalido` | Corpo montado à mão com erro | Use `json_encode`, `JSON.stringify` ou `json=` do requests. |
 | Página HTML em vez de JSON, ou `301` | `http://` em vez de `https://`, ou URL do painel | Use o endereço `https://` exato, terminando em `/v1/login`. |
-| `permissoes` vem vazia | Nenhuma caixa marcada para o usuário (é assim que todo usuário começa) | No painel, em **Usuários**, clique em **Permissões** na linha dele e marque. Depois entre de novo. |
+| `permissoes` vem vazia | Nenhuma caixa marcada para o usuário (é assim que todo usuário começa) | No painel, em **Usuários**, clique em **Editar** na linha dele e marque. Depois entre de novo. |
 | `permissoes` não vem na resposta | A aplicação não usa autorização (caso das cadastradas antes da v2.1) | Se quiser usar, o administrador abre **Permissões** no painel, clica em **Usar a lista genérica** e salva. |
+| `email` não vem na resposta | A opção está desligada na aplicação | No painel, **Aplicações › Editar**, marque **Devolver o e-mail do usuário no login**. |
+| `email` vem `null` | O usuário não tem e-mail cadastrado | No painel, **Usuários › Editar**, preencha o e-mail. |
 | Erro de CORS no navegador | O JavaScript da página está chamando o Aut2x direto | **Não faça isso.** Chame o servidor da sua aplicação, que chama o Aut2x. |
 | `500 nao_configurado` ou `nao_instalado` | Instalação do Aut2x incompleta | Avise o administrador (veja a instalação no [README](../README.md)). |
 | Tempo esgotado | Aut2x lento ou fora do ar, firewall | Teste `GET /v1/status` a partir do servidor da sua aplicação. |

@@ -138,11 +138,12 @@ $('#novaApp').addEventListener('click', () => openM(`<h2>Nova aplicação</h2><p
 	<div class="field"><label for="ns">Identificador (opcional)</label><input id="ns" maxlength="60" placeholder="gerado a partir do nome" class="mono"><span class="hint">Letras minúsculas, números e hífens. Não muda depois.</span></div>
 	<div class="field"><label for="nd">Descrição</label><input id="nd" maxlength="255"></div>
 	<div class="field"><label>Cor</label>${coresHtml(CORES[apps.length % CORES.length])}</div>
+	<label class="chk"><input type="checkbox" id="nem"><span>Devolver o e-mail do usuário no login<small class="ctt">Marque se a aplicação vai usar o e-mail da pessoa, por exemplo para enviar mensagens.</small></span></label>
 	<div class="errtxt" id="nerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Criar e gerar chave</button></div></form>`,
 	() => $('#fna').addEventListener('submit', async e => {
 		e.preventDefault();
 		try {
-			const r = await api('POST', 'admin/aplicacoes', { nome: $('#na').value, slug: $('#ns').value, descricao: $('#nd').value, cor: (mb.querySelector('[name=cor]:checked') || {}).value });
+			const r = await api('POST', 'admin/aplicacoes', { nome: $('#na').value, slug: $('#ns').value, descricao: $('#nd').value, login_email: $('#nem').checked, cor: (mb.querySelector('[name=cor]:checked') || {}).value });
 			await route(); mostrarChave('Aplicação ' + r.aplicacao.nome + ' criada', 'Copie a chave de API e guarde na configuração do servidor da aplicação.', r.chave);
 		} catch (err) { $('#nerr').textContent = err.message; }
 	})));
@@ -161,10 +162,11 @@ $('#apps').addEventListener('click', e => {
 		<div class="field"><label for="ed">Descrição</label><input id="ed" maxlength="255" value="${esc(a.descricao)}"></div>
 		<div class="field"><label>Cor</label>${coresHtml(a.cor)}</div>
 		<label class="chk"><input type="checkbox" id="eat" ${a.ativa ? 'checked' : ''}> Aplicação ativa (desmarque para recusar todos os logins dela)</label>
+		<label class="chk"><input type="checkbox" id="eem" ${a.login_email ? 'checked' : ''}><span>Devolver o e-mail do usuário no login<small class="ctt">A resposta do login ganha o campo <code>email</code>. Deixe desmarcado se a aplicação não precisa dele.</small></span></label>
 		<div class="errtxt" id="eerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar</button></div></form>`,
 		() => $('#fea').addEventListener('submit', async e => {
 			e.preventDefault();
-			const corp = { nome: $('#ea').value, descricao: $('#ed').value, ativa: $('#eat').checked }, c = mb.querySelector('[name=cor]:checked'); if (c) corp.cor = c.value;
+			const corp = { nome: $('#ea').value, descricao: $('#ed').value, login_email: $('#eem').checked, ativa: $('#eat').checked }, c = mb.querySelector('[name=cor]:checked'); if (c) corp.cor = c.value;
 			try { await api('PATCH', 'admin/aplicacoes/' + a.id, corp); closeM(); toast('Aplicação atualizada'); route(); } catch (err) { $('#eerr').textContent = err.message; }
 		}));
 });
@@ -195,7 +197,7 @@ async function rUsers() {
 	try {
 		const r = await api('GET', 'admin/usuarios?' + q);
 		ulist = r.usuarios;
-		$('#utb').innerHTML = ulist.length ? ulist.map(u => `<tr><td><div><b class="mono">${esc(u.usuario)}</b>${contato(u)}<button class="lk" data-u="ct" data-id="${u.id}">${u.email || u.celular ? 'Editar contato' : 'Adicionar contato'}</button></div></td><td>${appb(u.app_nome, u.app_cor)}</td><td>${permsResumo(u)}</td><td>${tag(u.ativo, 'Ativo', 'Inativo')}</td><td class="nw">${fD(u.criado_em)}</td><td class="nw">${fDT(u.ultimo_acesso)}</td><td><div class="acts"><button class="btn sm" data-u="perm" data-id="${u.id}">Permissões</button><button class="btn sm" data-u="pw" data-id="${u.id}">Senha</button><button class="btn sm" data-u="tg" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn sm dan" data-u="del" data-id="${u.id}">Excluir</button></div></td></tr>`).join('')
+		$('#utb').innerHTML = ulist.length ? ulist.map(u => `<tr><td><div><b class="mono">${esc(u.usuario)}</b>${contato(u)}</div></td><td>${appb(u.app_nome, u.app_cor)}</td><td>${permsResumo(u)}</td><td>${tag(u.ativo, 'Ativo', 'Inativo')}</td><td class="nw">${fD(u.criado_em)}</td><td class="nw">${fDT(u.ultimo_acesso)}</td><td><div class="acts"><button class="btn sm" data-u="ed" data-id="${u.id}">Editar</button><button class="btn sm" data-u="tg" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn sm dan" data-u="del" data-id="${u.id}">Excluir</button></div></td></tr>`).join('')
 			: `<tr><td colspan="7" class="empty">${apps.length ? 'Nenhum usuário encontrado.' : 'Cadastre uma <a href="#aplicacoes">aplicação</a> antes de criar usuários.'}</td></tr>`;
 		const ini = r.total ? (r.pagina - 1) * r.por_pagina + 1 : 0;
 		$('#upinfo').textContent = `${nf(ini)}–${nf(Math.min(r.total, r.pagina * r.por_pagina))} de ${nf(r.total)}`;
@@ -232,17 +234,36 @@ $('#utb').addEventListener('click', e => {
 	if (b.dataset.u === 'tg') api('PATCH', 'admin/usuarios/' + u.id, { ativo: !u.ativo }).then(() => { toast(u.usuario + (u.ativo ? ' desativado' : ' ativado')); rUsers(); }, falha);
 	if (b.dataset.u === 'del') confirmar('Excluir ' + u.usuario + '?', `O usuário sai de <b>${esc(u.app_nome)}</b> e isso não pode ser desfeito. Para só bloquear o acesso, use Desativar.`, 'Excluir', true,
 		async () => { await api('DELETE', 'admin/usuarios/' + u.id); toast('Usuário excluído'); rUsers(); });
-	if (b.dataset.u === 'perm') { const a = appDe(u.aplicacao); openM(`<h2>Permissões de ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}. A mudança vale a partir do próximo login.</p><form id="fup" novalidate>${permsHtml(a, u.permissoes || [])}<div class="errtxt" id="uperr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button>${(a.permissoes || []).length ? '<button class="btn pri">Salvar permissões</button>' : ''}</div></form>`, () => {
-		$('#fup').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { permissoes: permsMarcadas() }); closeM(); toast('Permissões salvas'); rUsers(); } catch (err) { $('#uperr').textContent = err.message; } });
-	}); }
-	if (b.dataset.u === 'ct') openM(`<h2>Contato de ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}. Cada e-mail vale para um só usuário na aplicação.</p><form id="fct" novalidate>${contatoHtml(u)}<div class="errtxt" id="cterr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar contato</button></div></form>`, () => {
-		$('#fct').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { email: $('#cte').value, celular: $('#ctc').value }); closeM(); toast('Contato salvo'); rUsers(); } catch (err) { $('#cterr').textContent = err.message; } });
-	});
-	if (b.dataset.u === 'pw') openM(`<h2>Nova senha para ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}</p><form id="fpw" novalidate><div class="field"><label for="pwn">Nova senha</label><div class="pw"><input id="pwn" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div></div><div class="errtxt" id="pwerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar senha</button></div></form>`, () => {
-		$('#gen').addEventListener('click', () => { $('#pwn').value = gerarSenha(); });
-		$('#fpw').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { senha: $('#pwn').value }); closeM(); toast('Senha alterada'); } catch (err) { $('#pwerr').textContent = err.message; } });
-	});
+	if (b.dataset.u === 'ed') editarUsuario(u);
 });
+function editarUsuario(u) {
+	const a = appDe(u.aplicacao), tem = (a.permissoes || []).length;
+	openM(`<h2>Editar ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}. A mudança vale a partir do próximo login.</p><form id="feu" novalidate>
+	<div class="field"><label for="eun">Nome de usuário</label><input id="eun" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" class="mono" value="${esc(u.usuario)}"><span class="hint">Sem acentos nem espaços. Pode ser um e-mail.</span></div>
+	<p class="nota" id="eunota" hidden>A pessoa passa a entrar com o nome novo. Se a aplicação usa o nome de usuário para achar os dados dela ou para enviar e-mail, isso pode parar de funcionar. Na dúvida, mantenha o nome atual.</p>
+	${contatoHtml(u)}
+	<div class="field"><label for="eup">Nova senha (opcional)</label><div class="pw"><input id="eup" autocomplete="new-password" minlength="8" placeholder="em branco, mantém a atual"><button type="button" class="btn sm" id="gen">Gerar</button></div></div>
+	${permsHtml(a, u.permissoes || [])}
+	<label class="chk"><input type="checkbox" id="euat" ${u.ativo ? 'checked' : ''}> Ativo (desmarque para bloquear o acesso)</label>
+	<div class="errtxt" id="euerr" role="alert"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar</button></div></form>`, () => {
+		const nome = () => $('#eun').value.trim().toLowerCase();
+		$('#eun').addEventListener('input', () => { $('#eunota').hidden = nome() === u.usuario; });
+		$('#gen').addEventListener('click', () => { $('#eup').value = gerarSenha(); });
+		$('#feu').addEventListener('submit', async ev => {
+			ev.preventDefault(); $('#euerr').textContent = '';
+			// Só vai o que mudou: não desfaz uma alteração feita em outra aba.
+			const c = {}, perms = permsMarcadas(), email = $('#cte').value.trim(), cel = $('#ctc').value.trim();
+			if (nome() !== u.usuario) c.usuario = nome();
+			if (email !== (u.email || '')) c.email = email;
+			if (cel !== fCel(u.celular)) c.celular = cel;
+			if ($('#eup').value) c.senha = $('#eup').value;
+			if ($('#euat').checked !== u.ativo) c.ativo = $('#euat').checked;
+			if (tem && perms.join() !== (u.permissoes || []).join()) c.permissoes = perms;
+			if (!Object.keys(c).length) { closeM(); return; }
+			try { await api('PATCH', 'admin/usuarios/' + u.id, c); closeM(); toast('Usuário atualizado'); rUsers(); } catch (err) { $('#euerr').textContent = err.message; }
+		});
+	});
+}
 
 /* ---------- cadastros feitos pelo próprio usuário ---------- */
 let clist = [], mail = {};

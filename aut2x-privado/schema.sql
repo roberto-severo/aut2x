@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS a2x_apps (
   cadastro_aberto    TINYINT(1) NOT NULL DEFAULT 0, -- 1 = o próprio usuário pode pedir a conta
   cadastro_aprovacao TINYINT(1) NOT NULL DEFAULT 1, -- 1 = a conta espera a aprovação do administrador
   cadastro_confirma  TINYINT(1) NOT NULL DEFAULT 0, -- 1 = exige confirmar o e-mail (precisa do envio configurado)
+  login_email        TINYINT(1) NOT NULL DEFAULT 0, -- 1 = o login aprovado devolve o e-mail do usuário
   PRIMARY KEY (id),
   UNIQUE KEY uk_slug (slug),
   KEY ix_chave_hash (chave_hash)
@@ -140,7 +141,7 @@ CREATE TABLE IF NOT EXISTS a2x_opcoes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO a2x_opcoes (nome, valor) VALUES
-  ('versao_schema', '3'),
+  ('versao_schema', '4'),
   ('limite_tentativas', '10'),
   ('retencao_dias', '180'),
   ('cabecalho_ip', ''),
