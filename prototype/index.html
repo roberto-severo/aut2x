@@ -26,7 +26,11 @@
 <script>
 (async function () {
 	'use strict';
-	const PAINEL = '../public/painel/';
+	// ?cadastro=interpres mostra a página de cadastro; sem isso, o painel.
+	const app = new URLSearchParams(location.search).get('cadastro');
+	const PAINEL = app ? '../public/cadastro/' : '../public/painel/';
+	window.AUT2X_CADASTRO = app;
+	window.AUT2X_LINK_CADASTRO = slug => new URL('?cadastro=' + slug, location.origin + location.pathname).href;
 	window.AUT2X_API = 'https://seudominio.com.br/aut2x/v1/';
 	const instalar = /[?&]instalar\b/.test(location.search);
 	const carregar = src => new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = erro; document.body.appendChild(s); });
@@ -45,12 +49,14 @@
 		const d = window.AUT2X_DEMO;
 		const aviso = document.createElement('div');
 		aviso.id = 'previa';
-		aviso.innerHTML = '<button aria-label="Fechar">×</button><b>Prévia com dados fictícios.</b> É o painel real da v' + (window.AUT2X_VERSAO || '') + ' com uma API simulada no navegador; nada sai daqui e tudo volta ao início ao recarregar.<br>'
-			+ (instalar ? 'Código de instalação: <code>' + d.codigo + '</code>. <a href="./">Ver o login</a>'
-				: 'Painel: <code>' + d.admin + '</code> / <code>' + d.senha + '</code>. Usuários de teste: senha <code>' + d.senhaUsuarios + '</code>. <a href="?instalar">Ver o primeiro acesso</a>');
+		aviso.innerHTML = '<button aria-label="Fechar">×</button><b>Prévia com dados fictícios.</b> ' + (app ? 'É a página real' : 'É o painel real') + ' da v' + (window.AUT2X_VERSAO || '') + ' com uma API simulada no navegador; nada sai daqui e tudo volta ao início ao recarregar.<br>'
+			+ (app ? 'Esta é a página que o usuário vê ao criar a conta. <a href="./">Voltar ao painel</a>'
+				: instalar ? 'Código de instalação: <code>' + d.codigo + '</code>. <a href="./">Ver o login</a>'
+				: 'Painel: <code>' + d.admin + '</code> / <code>' + d.senha + '</code>. Usuários de teste: senha <code>' + d.senhaUsuarios + '</code>. <a href="?instalar">Ver o primeiro acesso</a> · <a href="?cadastro=interpres">Ver a página de cadastro</a>');
 		aviso.querySelector('button').onclick = () => aviso.remove();
 		document.body.appendChild(aviso);
 		await carregar(appjs);
+		if (app) return;
 		if (!instalar) { document.getElementById('lu').value = d.admin; document.getElementById('lp').value = d.senha; }
 		else document.getElementById('ic').value = d.codigo;
 	} catch (e) {

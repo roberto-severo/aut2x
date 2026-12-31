@@ -1,0 +1,29 @@
+/* Aut2x · página de cadastro. As cores e os campos vêm de ../painel/app.css */
+body{min-height:100%}
+.cad{max-width:500px;margin:0 auto;padding:clamp(24px,6vh,64px) 16px 40px}
+.cad-topo{display:flex;align-items:center;gap:14px;margin:0 4px 18px}
+.cad-topo small{display:block;font-size:13px;color:var(--mut)}
+.cad-topo b{font:700 21px/1.2 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
+.cad .card{padding:clamp(20px,5vw,32px)}
+.cad h1{font-size:27px;margin-bottom:8px}
+.cad form{margin-top:20px}
+.cad .field .hint{display:block;margin-top:5px}
+[hidden]{display:none!important}
+.larg{width:100%;justify-content:center;min-height:48px;font-size:15px}
+.soma{display:grid;grid-template-columns:1fr 92px;align-items:center;gap:12px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 14px}
+.soma label{margin:0;color:var(--ink);font-size:14px}
+.soma input{text-align:center}
+.cofre{display:flex;gap:12px;align-items:flex-start;margin:4px 0 16px;font-size:14px;line-height:1.5;color:var(--mut)}
+.cofre svg{flex:none;width:20px;height:20px;margin-top:1px;color:var(--ambk)}
+.cofre b{color:var(--ink)}
+.mel{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.lgpd{border:1px solid var(--line);border-radius:12px;padding:0 14px;margin-bottom:14px;font-size:14px}
+.lgpd summary{cursor:pointer;font-weight:600;padding:12px 0}
+.lgpd p{margin:0 0 12px;color:var(--mut)}
+.lgpd b{color:var(--ink)}
+.lgpd a{color:var(--ambk);overflow-wrap:anywhere}
+.cad .chk{align-items:flex-start;cursor:pointer;line-height:1.45}
+.cad .chk input{flex:none;margin-top:1px}
+.cad-pe{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--mut);margin-top:22px}
+.cad-pe svg{width:20px;height:20px}
+.cad .acts{margin-top:18px}

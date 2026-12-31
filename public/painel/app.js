@@ -51,7 +51,7 @@ const tag = (ok, s, n) => ok ? `<span class="tag ok">${s || 'Sucesso'}</span>` :
 const ini = n => { const p = n.trim().split(/\s+/); return ((p[0] || '')[0] + (p[1] ? p[1][0] : (p[0] || '')[1] || '')).toUpperCase(); };
 
 /* ---------- rotas ---------- */
-const views = ['painel', 'aplicacoes', 'usuarios', 'permissoes', 'logs', 'testar', 'config'];
+const views = ['painel', 'aplicacoes', 'usuarios', 'cadastros', 'permissoes', 'logs', 'testar', 'config'];
 const show = id => {
 	document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
 	document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
@@ -70,7 +70,8 @@ async function route() {
 	window.scrollTo(0, 0);
 	try {
 		apps = (await api('GET', 'admin/aplicacoes')).aplicacoes;
-		({ painel: rPainel, aplicacoes: rApps, usuarios: rUsers, permissoes: rPerms, logs: rLogs, testar: rTest, config: rConfig })[v]();
+		contarCads();
+		({ painel: rPainel, aplicacoes: rApps, usuarios: rUsers, cadastros: rCads, permissoes: rPerms, logs: rLogs, testar: rTest, config: rConfig })[v]();
 	} catch (e) { falha(e); }
 }
 window.addEventListener('hashchange', route);
@@ -182,6 +183,10 @@ const permsHtml = (a, marcadas) => (a.permissoes || []).length ? `<fieldset clas
 const permsMarcadas = () => [...mb.querySelectorAll('[name=perm]:checked')].map(c => c.value);
 const permsResumo = u => { const n = (u.permissoes || []).length, t = (appDe(u.aplicacao).permissoes || []).length; return n ? `<span class="tag am" title="${esc(u.permissoes.join(', '))}">${nf(n)} de ${nf(t)}</span>` : `<span class="hint">${t ? 'Nenhuma' : 'Não usa'}</span>`; };
 document.addEventListener('click', e => { const a = e.target.closest('[data-perms]'); if (a) { e.preventDefault(); closeM(); abrirPerms(a.dataset.perms); } });
+const fCel = c => { const m = /^\+55(\d\d)(\d{5})(\d{4})$/.exec(c || ''); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : c || ''; };
+const contato = u => u.email || u.celular ? `<small class="ctt">${[u.email, fCel(u.celular)].filter(Boolean).map(esc).join('<br>')}</small>` : '';
+const contatoHtml = u => `<div class="field"><label for="cte">E-mail (opcional)</label><input id="cte" type="email" maxlength="190" autocomplete="off" value="${esc(u.email)}"></div>
+	<div class="field"><label for="ctc">Celular com DDD (opcional)</label><input id="ctc" type="tel" maxlength="20" autocomplete="off" placeholder="(11) 99999-8888" value="${esc(fCel(u.celular))}"></div>`;
 async function rUsers() {
 	chips($('#uchips'), uf.app, 'Todas as aplicações', c => { uf.app = c; uf.pag = 1; rUsers(); });
 	$('#ubusca').value = uf.busca; $('#ust').value = uf.ativo;
@@ -190,7 +195,7 @@ async function rUsers() {
 	try {
 		const r = await api('GET', 'admin/usuarios?' + q);
 		ulist = r.usuarios;
-		$('#utb').innerHTML = ulist.length ? ulist.map(u => `<tr><td><b class="mono">${esc(u.usuario)}</b></td><td>${appb(u.app_nome, u.app_cor)}</td><td>${permsResumo(u)}</td><td>${tag(u.ativo, 'Ativo', 'Inativo')}</td><td class="nw">${fD(u.criado_em)}</td><td class="nw">${fDT(u.ultimo_acesso)}</td><td><div class="acts"><button class="btn sm" data-u="perm" data-id="${u.id}">Permissões</button><button class="btn sm" data-u="pw" data-id="${u.id}">Senha</button><button class="btn sm" data-u="tg" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn sm dan" data-u="del" data-id="${u.id}">Excluir</button></div></td></tr>`).join('')
+		$('#utb').innerHTML = ulist.length ? ulist.map(u => `<tr><td><div><b class="mono">${esc(u.usuario)}</b>${contato(u)}<button class="lk" data-u="ct" data-id="${u.id}">${u.email || u.celular ? 'Editar contato' : 'Adicionar contato'}</button></div></td><td>${appb(u.app_nome, u.app_cor)}</td><td>${permsResumo(u)}</td><td>${tag(u.ativo, 'Ativo', 'Inativo')}</td><td class="nw">${fD(u.criado_em)}</td><td class="nw">${fDT(u.ultimo_acesso)}</td><td><div class="acts"><button class="btn sm" data-u="perm" data-id="${u.id}">Permissões</button><button class="btn sm" data-u="pw" data-id="${u.id}">Senha</button><button class="btn sm" data-u="tg" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn sm dan" data-u="del" data-id="${u.id}">Excluir</button></div></td></tr>`).join('')
 			: `<tr><td colspan="7" class="empty">${apps.length ? 'Nenhum usuário encontrado.' : 'Cadastre uma <a href="#aplicacoes">aplicação</a> antes de criar usuários.'}</td></tr>`;
 		const ini = r.total ? (r.pagina - 1) * r.por_pagina + 1 : 0;
 		$('#upinfo').textContent = `${nf(ini)}–${nf(Math.min(r.total, r.pagina * r.por_pagina))} de ${nf(r.total)}`;
@@ -207,6 +212,7 @@ $('#novoUser').addEventListener('click', () => {
 	<div class="field"><label for="nua">Aplicação</label><select id="nua">${apps.map(a => `<option value="${esc(a.slug)}" ${a.slug === uf.app ? 'selected' : ''}>${esc(a.nome)}${a.ativa ? '' : ' (desativada)'}</option>`).join('')}</select></div>
 	<div class="field"><label for="nun">Nome de usuário</label><input id="nun" maxlength="60" autocomplete="off" placeholder="ex.: maria.souza" class="mono"><span class="hint">Sem acentos nem espaços. Gravado em minúsculas.</span></div>
 	<div class="field"><label for="nup">Senha inicial</label><div class="pw"><input id="nup" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div><span class="hint">Mínimo de 8 caracteres. Repasse ao usuário por um canal seguro.</span></div>
+	${contatoHtml({})}
 	<div id="nuperms"></div>
 	<label class="chk"><input type="checkbox" id="nuat" checked> Ativo</label>
 	<div class="errtxt" id="nuerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Criar usuário</button></div></form>`, () => {
@@ -215,7 +221,7 @@ $('#novoUser').addEventListener('click', () => {
 		$('#nua').addEventListener('change', caixas); caixas();
 		$('#fnu').addEventListener('submit', async e => {
 			e.preventDefault();
-			try { const r = await api('POST', 'admin/usuarios', { aplicacao: $('#nua').value, usuario: $('#nun').value, senha: $('#nup').value, ativo: $('#nuat').checked, permissoes: permsMarcadas() }); closeM(); toast('Usuário ' + r.usuario.usuario + ' criado'); uf.app = r.usuario.aplicacao; rUsers(); }
+			try { const r = await api('POST', 'admin/usuarios', { aplicacao: $('#nua').value, usuario: $('#nun').value, senha: $('#nup').value, ativo: $('#nuat').checked, email: $('#cte').value, celular: $('#ctc').value, permissoes: permsMarcadas() }); closeM(); toast('Usuário ' + r.usuario.usuario + ' criado'); uf.app = r.usuario.aplicacao; rUsers(); }
 			catch (err) { $('#nuerr').textContent = err.message; }
 		});
 	});
@@ -229,10 +235,64 @@ $('#utb').addEventListener('click', e => {
 	if (b.dataset.u === 'perm') { const a = appDe(u.aplicacao); openM(`<h2>Permissões de ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}. A mudança vale a partir do próximo login.</p><form id="fup" novalidate>${permsHtml(a, u.permissoes || [])}<div class="errtxt" id="uperr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button>${(a.permissoes || []).length ? '<button class="btn pri">Salvar permissões</button>' : ''}</div></form>`, () => {
 		$('#fup').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { permissoes: permsMarcadas() }); closeM(); toast('Permissões salvas'); rUsers(); } catch (err) { $('#uperr').textContent = err.message; } });
 	}); }
+	if (b.dataset.u === 'ct') openM(`<h2>Contato de ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}. Cada e-mail vale para um só usuário na aplicação.</p><form id="fct" novalidate>${contatoHtml(u)}<div class="errtxt" id="cterr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar contato</button></div></form>`, () => {
+		$('#fct').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { email: $('#cte').value, celular: $('#ctc').value }); closeM(); toast('Contato salvo'); rUsers(); } catch (err) { $('#cterr').textContent = err.message; } });
+	});
 	if (b.dataset.u === 'pw') openM(`<h2>Nova senha para ${esc(u.usuario)}</h2><p class="hint">${esc(u.app_nome)}</p><form id="fpw" novalidate><div class="field"><label for="pwn">Nova senha</label><div class="pw"><input id="pwn" autocomplete="new-password" minlength="8"><button type="button" class="btn sm" id="gen">Gerar</button></div></div><div class="errtxt" id="pwerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar senha</button></div></form>`, () => {
 		$('#gen').addEventListener('click', () => { $('#pwn').value = gerarSenha(); });
 		$('#fpw').addEventListener('submit', async ev => { ev.preventDefault(); try { await api('PATCH', 'admin/usuarios/' + u.id, { senha: $('#pwn').value }); closeM(); toast('Senha alterada'); } catch (err) { $('#pwerr').textContent = err.message; } });
 	});
+});
+
+/* ---------- cadastros feitos pelo próprio usuário ---------- */
+let clist = [], mail = {};
+// window.AUT2X_LINK_CADASTRO só existe na prévia.
+const linkCad = slug => window.AUT2X_LINK_CADASTRO ? window.AUT2X_LINK_CADASTRO(slug) : new URL('../cadastro/' + slug, API).href;
+function badge() { const b = $('#cbdg'); b.textContent = clist.length; b.hidden = !clist.length; }
+async function contarCads() { try { clist = (await api('GET', 'admin/cadastros')).cadastros; badge(); } catch (e) { /* o aviso aparece na própria tela */ } }
+async function rCads() {
+	try {
+		const [r, c] = await Promise.all([api('GET', 'admin/cadastros'), api('GET', 'admin/config')]);
+		clist = r.cadastros; mail = c.email; badge();
+	} catch (e) { falha(e); return; }
+	$('#cadl').innerHTML = clist.length ? `<div class="tw"><table class="stack"><thead><tr><th>Usuário</th><th>Aplicação</th><th>E-mail</th><th>Celular</th><th>Pedido em</th><th></th></tr></thead><tbody>${clist.map(c => `<tr><td><b class="mono">${esc(c.usuario)}</b></td><td>${appb(c.app_nome, c.app_cor)}</td><td class="qb">${esc(c.email)}</td><td><div class="nw">${esc(fCel(c.celular))}${c.mesmo_celular ? `<small class="alerta">Mesmo celular de ${esc(c.mesmo_celular)}</small>` : ''}${c.mesma_conexao > 1 ? `<small class="alerta">${nf(c.mesma_conexao)} pedidos da mesma conexão</small>` : ''}</div></td><td class="nw">${fDT(c.criado_em)}</td><td><div class="acts"><button class="btn sm pri" data-k="ok" data-id="${c.id}">Aprovar</button><button class="btn sm dan" data-k="no" data-id="${c.id}">Recusar</button></div></td></tr>`).join('')}</tbody></table></div>`
+		: '<div class="card empty">Nenhum cadastro esperando aprovação.</div>';
+	$('#cada').innerHTML = apps.map(a => { const k = a.cadastro; return `<tr><td>${appb(a.nome, a.cor)}</td><td>${k.aberto ? tag(true, 'Aberto') : '<span class="tag mu">Fechado</span>'}</td><td>${k.aberto ? ((k.aprovacao ? 'Espera você' : 'Entra direto') + (k.confirma_email ? '<small class="ctt">Confirma o e-mail</small>' : '')) : '<span class="hint">—</span>'}</td><td>${k.aberto ? `<div class="lnk"><a class="mono" href="${esc(linkCad(a.slug))}" target="_blank" rel="noopener">${esc(linkCad(a.slug))}</a></div>` : '<span class="hint">—</span>'}</td><td><div class="acts">${k.aberto ? `<button class="btn sm" data-k="cp" data-id="${a.id}">Copiar link</button>` : ''}<button class="btn sm" data-k="cf" data-id="${a.id}">Configurar</button></div></td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">Nenhuma aplicação cadastrada.</td></tr>';
+}
+$('#v-cadastros').addEventListener('click', e => {
+	const b = e.target.closest('[data-k]'); if (!b) return;
+	const k = b.dataset.k, id = +b.dataset.id;
+	if (k === 'cp' || k === 'cf') {
+		const a = apps.find(x => x.id === id); if (!a) return;
+		if (k === 'cp') { copy(linkCad(a.slug)); return; }
+		const ini = (a.permissoes || []).filter(p => p.inicial).map(p => p.codigo), tem = (a.permissoes || []).length;
+		openM(`<h2>Cadastro em ${esc(a.nome)}</h2><form id="fcc" novalidate>
+		<label class="chk"><input type="checkbox" id="kab" ${a.cadastro.aberto ? 'checked' : ''}> Deixar o usuário criar a própria conta</label>
+		<label class="chk"><input type="checkbox" id="kap" ${a.cadastro.aprovacao ? 'checked' : ''}> Esperar a minha aprovação antes de liberar o acesso</label>
+		${mail.configurado || a.cadastro.confirma_email ? `<label class="chk"><input type="checkbox" id="kce" ${a.cadastro.confirma_email ? 'checked' : ''}> Exigir a confirmação do e-mail por link</label>` : ''}
+		${tem ? `<p class="hint" style="margin:0 0 6px">Permissões que já vêm marcadas em quem se cadastra. Na aprovação você ainda pode mudar.</p>${permsHtml(a, ini)}` : ''}
+		<div class="errtxt" id="kerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar</button></div></form>`,
+		() => $('#fcc').addEventListener('submit', async ev => {
+			ev.preventDefault();
+			try {
+				const r = await api('PUT', 'admin/aplicacoes/' + a.id + '/cadastro', { aberto: $('#kab').checked, aprovacao: $('#kap').checked, ...($('#kce') ? { confirma_email: $('#kce').checked } : {}), ...(tem ? { iniciais: permsMarcadas() } : {}) });
+				Object.assign(a, r.aplicacao); closeM(); toast('Cadastro atualizado'); rCads();
+			} catch (err) { $('#kerr').textContent = err.message; }
+		}));
+		return;
+	}
+	const c = clist.find(x => x.id === id); if (!c) return;
+	if (k === 'no') confirmar('Recusar ' + c.usuario + '?', `O pedido de conta em <b>${esc(c.app_nome)}</b> e os dados dele são apagados. A pessoa não recebe aviso.`, 'Recusar', true,
+		async () => { await api('DELETE', 'admin/cadastros/' + id); toast('Pedido recusado'); rCads(); });
+	if (k === 'ok') {
+		const a = appDe(c.aplicacao), ps = a.permissoes || [];
+		openM(`<h2>Aprovar ${esc(c.usuario)}</h2><p class="hint">${esc(c.app_nome)} · ${esc(c.email)}</p><form id="fok" novalidate>${ps.length ? permsHtml(a, ps.filter(p => p.inicial).map(p => p.codigo)) : ''}<p class="hint">${mail.configurado ? 'A pessoa recebe um e-mail avisando que já pode entrar.' : 'Ela não recebe aviso automático: avise pelo e-mail ou pelo celular ' + esc(fCel(c.celular)) + '.'}</p><div class="errtxt" id="okerr"></div><div class="acts"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Aprovar cadastro</button></div></form>`,
+		() => $('#fok').addEventListener('submit', async ev => {
+			ev.preventDefault(); const bt = ev.target.querySelector('.pri'); bt.disabled = true;
+			try { const r = await api('POST', 'admin/cadastros/' + id + '/aprovar', { permissoes: permsMarcadas() }); closeM(); toast(r.avisado === false ? 'Aprovado, mas o e-mail de aviso não saiu' : 'Cadastro aprovado'); rCads(); }
+			catch (err) { bt.disabled = false; $('#okerr').textContent = err.message; }
+		}));
+	}
 });
 
 /* ---------- permissões ---------- */
@@ -358,7 +418,9 @@ async function rConfig() {
 	try {
 		const [k, c] = await Promise.all([api('GET', 'admin/chave-admin'), api('GET', 'admin/config')]);
 		akRender(k);
-		$('#clim').value = c.limite_tentativas; $('#cret').value = c.retencao_dias; $('#cip').value = c.cabecalho_ip;
+		$('#clim').value = c.limite_tentativas; $('#cret').value = c.retencao_dias; $('#cip').value = c.cabecalho_ip; $('#cpriv').value = c.contato_privacidade;
+		$('#mbox').innerHTML = c.email.configurado ? `<div class="key"><code>${esc(c.email.remetente)}</code><span class="tag ok">Configurado</span></div><p class="hint">${c.email.avisar ? 'Cada pedido novo gera um aviso para <b>' + esc(c.email.avisar) + '</b>.' : 'Nenhum e-mail definido para avisar você dos pedidos novos (campo <code>avisar</code>).'} O Aut2x envia no máximo ${nf(c.email.limite_dia)} mensagens por dia.</p>` : '<div class="key"><code>Sem caixa de envio</code><span class="tag mu">Desligado</span></div><p class="hint">Preencha <code>url</code> e <code>email</code> no <code>config.php</code> do servidor. A senha da caixa fica só lá e nunca aparece no painel.</p>';
+		$('#fmail').hidden = !c.email.configurado;
 	} catch (e) { falha(e); }
 }
 function akRender(k) {
@@ -371,7 +433,12 @@ function akRender(k) {
 }
 $('#fcfg').addEventListener('submit', async e => {
 	e.preventDefault();
-	try { await api('POST', 'admin/config', { limite_tentativas: +$('#clim').value, retencao_dias: +$('#cret').value, cabecalho_ip: $('#cip').value }); toast('Configurações salvas'); } catch (err) { falha(err); }
+	try { await api('POST', 'admin/config', { limite_tentativas: +$('#clim').value, retencao_dias: +$('#cret').value, cabecalho_ip: $('#cip').value, contato_privacidade: $('#cpriv').value }); toast('Configurações salvas'); } catch (err) { falha(err); }
+});
+$('#fmail').addEventListener('submit', async e => {
+	e.preventDefault(); const b = e.target.querySelector('button'); $('#merr').textContent = ''; b.disabled = true;
+	try { await api('POST', 'admin/email-teste', { para: $('#mpara').value }); toast('Teste enviado. Confira a caixa de entrada'); } catch (err) { $('#merr').textContent = err.message; }
+	b.disabled = false;
 });
 $('#fsenha').addEventListener('submit', async e => {
 	e.preventDefault(); $('#serr').textContent = '';

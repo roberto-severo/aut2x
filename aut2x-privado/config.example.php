@@ -20,6 +20,22 @@ return array(
 	// Use um texto longo e aleatório. Depois que o primeiro admin existir, ele não serve para mais nada.
 	'codigo_instalacao' => 'TROQUE-POR-UM-TEXTO-LONGO-E-ALEATORIO',
 
+	// Opcional: só para quem quiser ligar a confirmação por e-mail no cadastro pelo próprio usuário.
+	// Endereço público do Aut2x, sem barra no fim, usado nos links dos e-mails.
+	'url' => 'https://seudominio.com.br/aut2x',
+
+	// Opcional: caixa de e-mail que envia as mensagens. Crie no hPanel (E-mails).
+	// Com a senha vazia, o Aut2x não envia nada e o resto funciona normalmente.
+	'email' => array(
+		'host'      => 'smtp.hostinger.com',
+		'porta'     => 465,
+		'seguranca' => 'ssl',                          // ssl (465) ou tls (587)
+		'usuario'   => 'cadastro@seudominio.com.br',   // também é o remetente
+		'senha'     => '',
+		'nome'      => 'Aut2x',                        // nome que aparece no remetente
+		'avisar'    => '',                             // seu e-mail, para saber de cada pedido novo (opcional)
+	),
+
 	// Fuso usado nos gráficos por dia do painel.
 	'fuso' => 'America/Sao_Paulo',
 

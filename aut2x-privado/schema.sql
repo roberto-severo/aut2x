@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS a2x_apps (
   chave_criada_em DATETIME     NULL DEFAULT NULL,
   ativa           TINYINT(1)   NOT NULL DEFAULT 1,
   criada_em       DATETIME     NOT NULL,
+  cadastro_aberto    TINYINT(1) NOT NULL DEFAULT 0, -- 1 = o próprio usuário pode pedir a conta
+  cadastro_aprovacao TINYINT(1) NOT NULL DEFAULT 1, -- 1 = a conta espera a aprovação do administrador
+  cadastro_confirma  TINYINT(1) NOT NULL DEFAULT 0, -- 1 = exige confirmar o e-mail (precisa do envio configurado)
   PRIMARY KEY (id),
   UNIQUE KEY uk_slug (slug),
   KEY ix_chave_hash (chave_hash)
@@ -32,8 +35,13 @@ CREATE TABLE IF NOT EXISTS a2x_usuarios (
   criado_em     DATETIME     NOT NULL,
   atualizado_em DATETIME     NOT NULL,
   ultimo_acesso DATETIME     NULL DEFAULT NULL,
+  email           VARCHAR(190) NULL DEFAULT NULL,
+  email_chave     VARCHAR(190) NULL DEFAULT NULL, -- e-mail sem apelidos (+algo), para valer uma conta por e-mail
+  celular         VARCHAR(20)  NULL DEFAULT NULL, -- formato +5511999998888
+  consentimento_em DATETIME    NULL DEFAULT NULL, -- aceite do aviso de privacidade (cadastro pelo próprio usuário)
   PRIMARY KEY (id),
   UNIQUE KEY uk_app_usuario (app_id, usuario),
+  UNIQUE KEY uk_app_email (app_id, email_chave),
   CONSTRAINT fk_usuarios_app FOREIGN KEY (app_id) REFERENCES a2x_apps (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -44,6 +52,7 @@ CREATE TABLE IF NOT EXISTS a2x_permissoes (
   codigo VARCHAR(60)  NOT NULL,
   nome   VARCHAR(100) NOT NULL DEFAULT '',
   ordem  INT          NOT NULL DEFAULT 0,
+  inicial TINYINT(1)  NOT NULL DEFAULT 0, -- 1 = já vem marcada em quem se cadastra sozinho
   PRIMARY KEY (id),
   UNIQUE KEY uk_app_codigo (app_id, codigo),
   CONSTRAINT fk_permissoes_app FOREIGN KEY (app_id) REFERENCES a2x_apps (id) ON DELETE CASCADE
@@ -57,6 +66,41 @@ CREATE TABLE IF NOT EXISTS a2x_usuario_permissoes (
   KEY ix_permissao (permissao_id),
   CONSTRAINT fk_up_usuario FOREIGN KEY (usuario_id) REFERENCES a2x_usuarios (id) ON DELETE CASCADE,
   CONSTRAINT fk_up_permissao FOREIGN KEY (permissao_id) REFERENCES a2x_permissoes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pedidos de conta feitos pelo próprio usuário. Viram a2x_usuarios só no fim do processo.
+-- estado: email (falta confirmar o e-mail) | aprovacao (espera o administrador)
+CREATE TABLE IF NOT EXISTS a2x_cadastros (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  app_id        BIGINT UNSIGNED NOT NULL,
+  estado        VARCHAR(10)  NOT NULL DEFAULT 'email',
+  usuario       VARCHAR(60)  NOT NULL,
+  senha_hash    VARCHAR(255) NOT NULL,
+  email         VARCHAR(190) NOT NULL,
+  email_chave   VARCHAR(190) NOT NULL,
+  celular       VARCHAR(20)  NOT NULL,
+  token_hash    CHAR(64)     NOT NULL,
+  ip            VARCHAR(45)  NOT NULL DEFAULT '',
+  criado_em     DATETIME     NOT NULL,
+  confirmado_em DATETIME     NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_token (token_hash),
+  KEY ix_app_estado (app_id, estado),
+  CONSTRAINT fk_cadastros_app FOREIGN KEY (app_id) REFERENCES a2x_apps (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Contagem para os limites do cadastro. Apagada depois de 2 dias.
+-- tipo: tentativa | pedido | email | captcha (chave = desafio já usado)
+CREATE TABLE IF NOT EXISTS a2x_cadastro_eventos (
+  id        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  criado_em DATETIME        NOT NULL,
+  tipo      VARCHAR(10)     NOT NULL,
+  app_id    BIGINT UNSIGNED NULL DEFAULT NULL,
+  ip        VARCHAR(45)     NOT NULL DEFAULT '',
+  chave     CHAR(32)        NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_chave (chave),
+  KEY ix_tipo_criado (tipo, criado_em)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Registro de cada tentativa de login (API, teste no painel, API de admin e login do painel).
@@ -96,7 +140,8 @@ CREATE TABLE IF NOT EXISTS a2x_opcoes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO a2x_opcoes (nome, valor) VALUES
-  ('versao_schema', '2'),
+  ('versao_schema', '3'),
   ('limite_tentativas', '10'),
   ('retencao_dias', '180'),
-  ('cabecalho_ip', '');
+  ('cabecalho_ip', ''),
+  ('contato_privacidade', '');
