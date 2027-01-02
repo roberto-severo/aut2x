@@ -69,6 +69,8 @@ main{padding:28px max(4vw,16px) 56px;max-width:1300px;width:100%}
 .kpi .n{font-family:"Space Grotesk",sans-serif;font-size:clamp(28px,3vw,36px);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:13px;color:var(--mut)}
 .kpi .d{font-size:13px;margin-top:4px}
+.kpi.lk{display:block;text-align:left;cursor:pointer;color:inherit}.kpi.lk>span{display:block}.kpi.lk:hover{border-color:var(--mut)}
+#rec{scroll-margin-top:84px}.tw.rec{margin-top:12px;border:0;border-radius:0}.tw.rec.aberto{max-height:min(560px,70vh);overflow:auto}.tw.rec.aberto thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 .up{color:var(--ok)}.dn{color:var(--err)}
 .two{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);margin-top:16px}
 .chart{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;height:220px;margin-top:18px;border-bottom:1px solid var(--line)}

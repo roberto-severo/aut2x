@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const BASE = window.AUT2X_API;
-const VERSAO = window.AUT2X_VERSAO || '2.3.0';
+const VERSAO = window.AUT2X_VERSAO || '2.4.0';
 const DEMO = { admin: 'roberto', senha: 'previa-aut2x', codigo: 'codigo-da-previa', senhaUsuarios: 'aut2x2026' };
 const LIMITE_JANELA = 15 * 60e3;
 
@@ -141,7 +141,7 @@ function filtrarLogs(q) {
 	return st.logs.filter(l => l.t >= desde && (!q.get('aplicacao') || (app && l.app_id === app.id)) && (res === '' || +l.sucesso === +res) && (!b || l.usuario.includes(b) || l.ip.includes(b))).sort((x, y) => y.t - x.t || y.id - x.id);
 }
 const totais = ls => ({ sucesso: ls.filter(l => l.sucesso).length, falha: ls.filter(l => !l.sucesso).length, usuarios: new Set(ls.filter(l => l.sucesso).map(l => l.app_id + ':' + l.usuario)).size });
-const pagina = (q, lista) => { const pp = Math.max(1, Math.min(200, +q.get('por_pagina') || 50)), pg = Math.max(1, +q.get('pagina') || 1); return { itens: lista.slice((pg - 1) * pp, pg * pp), total: lista.length, pagina: pg, por_pagina: pp }; };
+const pagina = (q, lista) => { const pp = Math.max(1, Math.min(500, +q.get('por_pagina') || 50)), pg = Math.max(1, +q.get('pagina') || 1); return { itens: lista.slice((pg - 1) * pp, pg * pp), total: lista.length, pagina: pg, por_pagina: pp }; };
 const diaLocal = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const novaChave = (pref) => pref + hex(40);
 
