@@ -54,7 +54,7 @@ Depois de 10 senhas erradas em 15 minutos, o painel bloqueia novas tentativas da
 
 | Tela | Para que serve |
 |---|---|
-| **Painel** | Resumo dos últimos 7 dias: tentativas, taxa de sucesso, falhas recentes |
+| **Painel** | Resumo dos últimos 7 dias: tentativas, taxa de sucesso, logins recentes |
 | **Aplicações** | Criar e editar aplicações, gerar e revogar chaves |
 | **Usuários** | Criar, editar, bloquear e excluir usuários |
 | **Cadastros** | Aprovar contas pedidas pelos próprios usuários e ligar essa opção |
@@ -62,6 +62,8 @@ Depois de 10 senhas erradas em 15 minutos, o painel bloqueia novas tentativas da
 | **Logs** | Ver cada tentativa de login, com o motivo real da falha |
 | **Testar API** | Conferir um login sem abrir a aplicação |
 | **Configurações** | Chave de admin, bloqueio, retenção de logs, privacidade e sua senha |
+
+No Painel, o quadro **Logins recentes** traz os logins com sucesso e as falhas dos últimos 7 dias. Use **Todos**, **Com sucesso** ou **Falhas** para filtrar, e **Mostrar todos** para expandir o quadro ali mesmo (até 500 linhas; além disso, use a tela **Logs**). Clicar no número **Usuários que entraram em 7 dias** abre o quadro já filtrado nos logins com sucesso.
 
 No celular, o menu fica no topo e rola para o lado.
 
@@ -217,7 +219,7 @@ Em **Testar API**, escolha a aplicação, digite usuário e senha e clique em **
 | Quando | O que fazer |
 |---|---|
 | Todo dia, se o cadastro estiver ligado | Ver os pedidos em **Cadastros** |
-| Toda semana | Olhar **Falhas recentes** no Painel. Muitas falhas do mesmo usuário ou IP merecem atenção |
+| Toda semana | Olhar **Logins recentes** no Painel, com o filtro **Falhas**. Muitas falhas do mesmo usuário ou IP merecem atenção |
 | Todo mês | Desativar quem saiu. Fazer um backup |
 | Antes de cada atualização | Fazer um backup |
 

@@ -53,7 +53,7 @@ As aplicações clientes, escritas em qualquer linguagem (PHP, JavaScript, Pytho
 - O administrador cadastra e edita aplicações e usuários, pelo painel ou pela API de administração.
 - **Cadastro pelo próprio usuário (desde a v2.2),** desligado por padrão e com aprovação do administrador. Veja [Cadastro pelo próprio usuário](#cadastro-pelo-próprio-usuário).
 - **E-mail no login (desde a v2.3),** opção por aplicação, desligada por padrão. Veja [E-mail na resposta do login](#e-mail-na-resposta-do-login).
-- **Logs** de tentativas de login, com visualização geral e por aplicação.
+- **Logs** de tentativas de login, com visualização geral e por aplicação. O Painel traz os **logins recentes**, com sucesso e com falha, num quadro que se expande em **Mostrar todos** (desde a v2.4).
 - Sem recuperação de senha e sem verificação em duas etapas nesta versão.
 
 ## Modelo do banco
@@ -220,7 +220,7 @@ https://seudominio.com.br/aut2x/v1/status
 Deve aparecer uma linha assim:
 
 ```json
-{"ok":true,"servico":"Aut2x","versao":"2.3.0","banco":"ok","schema":"4"}
+{"ok":true,"servico":"Aut2x","versao":"2.4.0","banco":"ok","schema":"4"}
 ```
 
 - `"banco":"ok"` quer dizer que o Aut2x conseguiu entrar no banco;

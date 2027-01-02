@@ -105,7 +105,7 @@ async function rPainel() {
 	const kpi = (n, l, d) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div><div class="d hint">${d}</div></div>`;
 	$('#kpis').innerHTML = kpi(nf(t1.sucesso + t1.falha), 'Tentativas nas últimas 24 h', nf(t1.falha) + ' falhas')
 		+ kpi((tot ? (100 * t.sucesso / tot).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0') + '%', 'Taxa de sucesso em 7 dias', nf(tot) + ' tentativas')
-		+ kpi(nf(t.usuarios), 'Usuários que entraram em 7 dias', nf(uat) + ' ativos no total')
+		+ `<button class="card kpi lk" data-entraram><span class="n">${nf(t.usuarios)}</span><span class="l">Usuários que entraram em 7 dias</span><span class="d hint">${nf(uat)} ativos no total · <u>ver logins</u></span></button>`
 		+ kpi(nf(ativas), 'Aplicações ativas', nf(r.aplicacoes.length) + ' cadastradas');
 	const s = r.serie_14_dias, max = Math.max(1, ...s.map(d => d.ok + d.falha));
 	const rot = d => d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7);
@@ -113,12 +113,31 @@ async function rPainel() {
 	$('#xl').innerHTML = s.map((d, i) => `<span>${i % 2 === 0 || i === s.length - 1 ? rot(d) : ''}</span>`).join('');
 	$('#byapp').innerHTML = r.aplicacoes.length ? r.aplicacoes.map(a => { const n = a.sucesso + a.falha, p = n ? Math.round(100 * a.sucesso / n) : 0; return `<div><div class="row"><a href="#logs?app=${esc(a.aplicacao)}" data-logapp="${esc(a.aplicacao)}">${appb(a.nome, a.cor)}</a><span class="hint">${nf(n)} tentativas · ${p}% ok</span></div><div class="bar"><i style="width:${p}%"></i></div></div>`; }).join('')
 		: '<p class="empty">Nenhuma aplicação ainda. <a href="#aplicacoes">Cadastre a primeira</a>.</p>';
-	$('#rfail').innerHTML = r.falhas_recentes.length ? r.falhas_recentes.map(l => `<tr><td class="nw">${fDT(l.em)}</td><td>${appb(l.app_nome, l.app_cor)}</td><td class="mono">${esc(l.usuario)}</td><td>${esc(l.motivo)}${l.origem !== 'api' ? ` <span class="tag mu">${esc(ORIGEM[l.origem] || l.origem)}</span>` : ''}</td><td class="mono nw">${esc(l.ip)}</td></tr>`).join('')
-		: '<tr><td colspan="5" class="empty">Nenhuma falha nos últimos 7 dias.</td></tr>';
+	rt = t; await rRecentes();
 }
+/* Logins recentes (7 dias): 8 linhas; "Mostrar todos" expande no próprio quadro até o máximo da API */
+const REC_MIN = 8, REC_MAX = 500, rc = { res: '', aberto: false };
+let rt = { sucesso: 0, falha: 0 }, rseq = 0;
+async function rRecentes() {
+	const n = ++rseq, q = new URLSearchParams({ dias: 7, por_pagina: rc.aberto ? REC_MAX : REC_MIN });
+	if (rc.res) q.set('resultado', rc.res);
+	$('#rchips').innerHTML = [['', 'Todos', rt.sucesso + rt.falha], ['1', 'Com sucesso', rt.sucesso], ['0', 'Falhas', rt.falha]]
+		.map(([v, l, c]) => `<button class="chip${rc.res === v ? ' on' : ''}" data-rres="${v}" aria-pressed="${rc.res === v}">${l} (${nf(c)})</button>`).join('');
+	const r = await api('GET', 'admin/logs?' + q);
+	if (n !== rseq) return; // chegou depois de um filtro mais novo
+	$('#rlog').innerHTML = r.logs.length ? r.logs.map(l => `<tr><td class="nw">${fDT(l.em)}</td><td>${appb(l.app_nome, l.app_cor)}</td><td class="mono">${esc(l.usuario)}</td><td>${tag(l.sucesso)}</td><td>${esc(l.motivo || (l.origem === 'api' ? '—' : ''))}${l.origem !== 'api' ? ` <span class="tag mu">${esc(ORIGEM[l.origem] || l.origem)}</span>` : ''}</td><td class="mono nw">${esc(l.ip)}</td></tr>`).join('')
+		: `<tr><td colspan="6" class="empty">${rc.res === '1' ? 'Nenhum login com sucesso' : rc.res === '0' ? 'Nenhuma falha' : 'Nenhuma tentativa'} nos últimos 7 dias.</td></tr>`;
+	$('#rtw').classList.toggle('aberto', rc.aberto);
+	if (!rc.aberto) $('#rtw').scrollTop = 0;
+	$('#rinfo').textContent = r.total ? `Mostrando ${nf(r.logs.length)} de ${nf(r.total)} nos últimos 7 dias${rc.aberto && r.total > REC_MAX ? '. Os mais antigos estão em Logs' : ''}` : '';
+	const b = $('#rmais'); b.hidden = r.total <= REC_MIN; b.textContent = rc.aberto ? 'Mostrar menos' : 'Mostrar todos'; b.setAttribute('aria-expanded', rc.aberto);
+}
+$('#rmais').addEventListener('click', () => { rc.aberto = !rc.aberto; rRecentes().catch(falha); });
+$('#rchips').addEventListener('click', e => { const b = e.target.closest('[data-rres]'); if (b) { rc.res = b.dataset.rres; rRecentes().then(() => { const f = $('#rchips .on'); f && f.focus({ preventScroll: true }); }, falha); } });
 document.addEventListener('click', e => {
+	const k = e.target.closest('[data-entraram]'); if (k) { rc.res = '1'; rc.aberto = true; rRecentes().then(() => $('#rec').scrollIntoView({ block: 'start' }), falha); }
 	const a = e.target.closest('[data-logapp]'); if (a) { e.preventDefault(); lf.app = a.dataset.logapp; lf.pag = 1; location.hash = '#logs'; }
-	const f = e.target.closest('[data-falhas]'); if (f) { e.preventDefault(); lf.res = '0'; lf.pag = 1; location.hash = '#logs'; }
+	const f = e.target.closest('[data-verlogs]'); if (f) { e.preventDefault(); Object.assign(lf, { app: '', res: rc.res, dias: '7', busca: '', pag: 1 }); location.hash = '#logs'; }
 });
 
 /* ---------- aplicações ---------- */
